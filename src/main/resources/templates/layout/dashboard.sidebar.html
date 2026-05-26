@@ -1,0 +1,136 @@
+<div id="sidebar" class="sidebar offcanvas-lg offcanvas-start d-lg-flex flex-column flex-shrink-0 p-3 border-end"
+    tabindex="-1" th:fragment="sidebar(user, person)">
+
+    <!-- Header -->
+    <div class="mb-1 rounded-3 text-white">
+
+        <!-- Topo (Menu + botão) -->
+        <div id="sidebarHeader" class="d-flex justify-content-between align-items-center mb-3">
+            <span id="menuTitle" class="fw-semibold">Menu</span>
+
+            <button id="toggleSidebar" class="btn text-white d-none d-lg-inline">
+                <i id="iconToggle" class="bi bi-chevron-left"></i>
+            </button>
+        </div>
+
+    </div>
+    <!-- Scroll -->
+    <div class="flex-grow-1 items-menu">
+
+        <!-- =========================
+             Principal
+        ========================= -->
+        <div class="mb-3">
+            <ul class="nav nav-pills flex-column">
+
+                <li>
+                    <a href="/home" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                        data-bs-placement="right" title="Dashboard">
+                        <i class="bi bi-speedometer2"></i>
+                        <span class="ms-3 sidebar-text">Dashboard</span>
+                    </a>
+                </li>
+
+            </ul>
+        </div>
+
+
+        <!-- =========================
+             Cadastros
+        ========================= -->
+        <div class="mb-3" >
+            <div class="sb-section-label text-uppercase small text-muted px-2 mb-2">Cadastros</div>
+
+            <ul class="nav nav-pills flex-column">
+                <li>
+                    <a href="/departments" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                        data-bs-placement="right" title="Departamentos">
+                        <i class="bi bi-diagram-3-fill"></i>
+                        <span class="ms-3 sidebar-text">Departamentos</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/branchlines" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Ramais">
+                        <i class="bi bi-telephone-fill"></i>
+                        <span class="ms-3 sidebar-text">Ramais</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/persons" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Pessoas">
+                        <i class="bi bi-person-fill"></i>
+                        <span class="ms-3 sidebar-text">Pessoas</span>
+                    </a>
+                </li>
+
+                <li>
+                    <a href="/users" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Usuários">
+                        <i class="bi bi-people-fill"></i>
+                        <span class="ms-3 sidebar-text">Usuários</span>
+                    </a>
+                </li>
+
+                <li>
+                    <a href="/reportlinks" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Relatório Power BI">
+                        <i class="bi bi-file-earmark-bar-graph-fill"></i>
+                        <span class="ms-3 sidebar-text">Relatórios Externos</span>
+                    </a>
+                </li>
+
+                <li>
+                    <a href="/tickets" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Chamados Kanban">
+                        <i class="bi bi-kanban-fill"></i>
+                        <span class="ms-3 sidebar-text">Chamados</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/ticketcategories" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Categoria de Chamados">
+                        <i class="bi bi-file-earmark-bar-graph-fill"></i>
+                        <span class="ms-3 sidebar-text">Categoria de Chamados</span>
+                    </a>
+                </li>
+            </ul>
+
+
+
+        </div>
+
+        <div class="mb-3" >
+
+            <!-- =========================
+             Relatórios
+            ========================= -->
+            <div class="sb-section-label text-uppercase small text-muted px-2 mb-2">Relatórios</div>
+            <ul class="nav nav-pills flex-column">
+                <li>
+                    <a href="/reportfolders/root" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Relatórios Internos">
+                        <i class="bi bi-file-earmark-arrow-down-fill"></i>
+                        <span class="ms-3 sidebar-text">Relatórios Internos</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/reportlinks/view" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Relatório Power BI">
+                        <i class="bi bi-globe"></i>
+                        <span class="ms-3 sidebar-text">Relatórios Externos</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/" class="nav-link d-flex align-items-center" data-bs-toggle="tooltip"
+                       data-bs-placement="right" title="Relatório ERP">
+                        <i class="bi bi-file-earmark-bar-graph-fill"></i>
+                        <span class="ms-3 sidebar-text">Relatório ERP</span>
+                    </a>
+                </li>
+            </ul>
+
+        </div>
+
+    </div>
+</div>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Kanban de Chamados', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid px-4">
+        <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+            <div>
+                <h1 class="h3 mb-0">Kanban de Chamados</h1>
+                <p class="text-muted">Exibe apenas chamados cuja categoria pertence ao departamento do usuário logado.</p>
+            </div>
+            <a href="/tickets/new" class="btn btn-primary">Abrir Chamado</a>
+        </div>
+
+        <div class="row row-cols-1 row-cols-lg-4 g-3">
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-header bg-secondary text-white">Fila Global</div>
+                    <div class="card-body" id="column-global"></div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-header bg-info text-white">Iniciado</div>
+                    <div class="card-body" id="column-started"></div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-header bg-warning text-dark">Aguardando</div>
+                    <div class="card-body" id="column-waiting"></div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-header bg-success text-white">Atendimento Agendado</div>
+                    <div class="card-body" id="column-scheduled"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', loadKanban);
+
+        async function loadKanban() {
+            try {
+                const response = await fetch('/api/tickets/department');
+                if (!response.ok) {
+                    throw new Error('Falha ao carregar chamados');
+                }
+                const tickets = await response.json();
+                renderKanban(tickets);
+            } catch (error) {
+                showErrorAlert('Não foi possível carregar o Kanban de chamados.');
+            }
+        }
+
+        function renderKanban(tickets) {
+            const columns = {
+                GLOBAL_QUEUE: document.getElementById('column-global'),
+                STARTED: document.getElementById('column-started'),
+                WAITING: document.getElementById('column-waiting'),
+                ATENDIMENTO_AGENDADO: document.getElementById('column-scheduled')
+            };
+
+            Object.values(columns).forEach(column => column.innerHTML = '');
+
+            tickets.forEach(ticket => {
+                const column = columns[ticket.status];
+                if (column) {
+                    column.appendChild(createTicketCard(ticket));
+                }
+            });
+
+            Object.entries(columns).forEach(([status, column]) => {
+                if (!column.hasChildNodes()) {
+                    const emptyState = document.createElement('div');
+                    emptyState.className = 'text-muted small';
+                    emptyState.innerText = 'Nenhum chamado nesta fila.';
+                    column.appendChild(emptyState);
+                }
+            });
+        }
+
+        function createTicketCard(ticket) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'card mb-3 shadow-sm';
+
+            const body = document.createElement('div');
+            body.className = 'card-body p-3';
+
+            const title = document.createElement('h6');
+            title.className = 'card-title mb-2';
+            title.innerText = ticket.description || 'Chamado sem descrição';
+            body.appendChild(title);
+
+            const meta = document.createElement('p');
+            meta.className = 'card-text small text-muted mb-2';
+            meta.innerText = `${ticket.categoryName || 'Categoria não informada'} • ${ticket.departmentName || 'Departamento não informado'}`;
+            body.appendChild(meta);
+
+            if (ticket.ticketItems && ticket.ticketItems.length) {
+                const itemList = document.createElement('ul');
+                itemList.className = 'list-group list-group-flush mb-2';
+                ticket.ticketItems.forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item py-1';
+                    li.innerText = `${item.itemName || 'Item'}: ${item.quantity || 0}`;
+                    itemList.appendChild(li);
+                });
+                body.appendChild(itemList);
+            }
+
+            const footer = document.createElement('p');
+            footer.className = 'card-text small text-muted mb-0';
+            footer.innerText = `Solicitante: ${ticket.requesterName || 'N/A'}${ticket.technicianName ? ' • Técnico: ' + ticket.technicianName : ''}`;
+            body.appendChild(footer);
+
+            wrapper.appendChild(body);
+            return wrapper;
+        }
+    </script>
+</content>
+</html>

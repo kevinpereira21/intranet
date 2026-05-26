@@ -1,0 +1,83 @@
+﻿<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Dashboard', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container">
+
+        <h1>EM DESENVOLVIMENTO</h1>
+    </div>
+
+    <script>
+        /*async function loadDashboard() {
+            try {
+                const response = await fetch('/api/dashboard');
+                if (!response.ok) {
+                    throw new Error('Falha ao carregar dashboard');
+                }
+                const data = await response.json();
+                renderDashboard(data);
+            } catch (error) {
+                console.error(error);
+                const container = document.getElementById('cityChart');
+                if (container) {
+                    container.innerHTML = '<div class="dashboard-empty d-flex align-items-center justify-content-center text-muted">Não foi possível carregar os dados.</div>';
+                }
+            }
+        }
+
+        function renderDashboard(data) {
+            document.getElementById('totalMaterialsSent').textContent = data.totalMaterialsSent;
+            document.getElementById('citiesServed').textContent = data.citiesServed;
+            document.getElementById('contactCount').textContent = data.contactCount;
+            document.getElementById('driverCount').textContent = data.driverCount;
+            document.getElementById('inventoryTotal').textContent = data.inventoryTotal;
+
+            renderCityChart(data.shipmentsByCity);
+            renderInventoryList(data.inventoryMaterials);
+        }
+
+        function renderCityChart(items) {
+            const container = document.getElementById('cityChart');
+            if (!container) return;
+            if (!items || items.length === 0) {
+                container.innerHTML = '<div class="dashboard-empty d-flex align-items-center justify-content-center text-muted">Nenhum envio registrado ainda.</div>';
+                return;
+            }
+
+            const max = Math.max(...items.map(item => item.shipments));
+            container.innerHTML = items.map(item => {
+                const width = max > 0 ? Math.round((item.shipments / max) * 100) : 0;
+                return `
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="dashboard-bar-label">${item.city}</span>
+                            <span class="text-muted">${item.shipments}</span>
+                        </div>
+                        <div class="progress dashboard-progress">
+                            <div class="progress-bar bg-primary" role="progressbar" style="width: ${width}%" aria-valuenow="${item.shipments}" aria-valuemin="0" aria-valuemax="${max}"></div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function renderInventoryList(items) {
+            const list = document.getElementById('inventoryList');
+            if (!list) return;
+            if (!items || items.length === 0) {
+                list.innerHTML = '<div class="text-muted">Nenhum material em estoque.</div>';
+                return;
+            }
+            list.innerHTML = items.map(item => `
+                <div class="list-group-item rounded-3 px-0 py-2 d-flex justify-content-between align-items-center">
+                    <span>${item.name}</span>
+                    <span class="badge bg-primary rounded-pill">${item.quantity}</span>
+                </div>
+            `).join('');
+        }
+
+        document.addEventListener('DOMContentLoaded', loadDashboard);*/
+    </script>
+</content>
+
+</html>

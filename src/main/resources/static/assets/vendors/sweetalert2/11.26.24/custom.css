@@ -1,0 +1,176 @@
+/* ========================= */
+/* BASE (ambos os temas) */
+/* ========================= */
+
+.swal2-popup {
+    border-radius: 16px;
+    padding: 24px;
+    font-family: 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+    border: none;
+    transition: all 0.2s ease;
+}
+
+/* remove estilos herdados do bootstrap */
+.swal2-popup button {
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+.swal2-actions {
+    margin-top: 24px;
+    gap: 8px;
+}
+
+/* títulos */
+.swal2-title {
+    font-size: 1.4rem;
+    font-weight: 400;
+    /* Material usa menos peso */
+}
+
+/* texto */
+.swal2-html-container {
+    font-size: 0.95rem;
+}
+
+/* botões (base) */
+.swal2-confirm,
+.swal2-cancel {
+    border-radius: 999px !important;
+    /* pill */
+    padding: 10px 20px !important;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+/* inputs */
+.swal2-input {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid #999;
+    border-radius: 0;
+    padding: 8px 4px;
+}
+
+.swal2-input:focus {
+    outline: none;
+}
+
+/* animação Material */
+.swal2-show {
+    animation: material-dialog 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes material-dialog {
+    from {
+        transform: scale(0.96);
+        opacity: 0;
+    }
+
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* ========================= */
+/* LIGHT MODE */
+/* ========================= */
+
+:root[data-bs-theme="light"] .swal2-popup {
+    background-color: #ffffff;
+    color: #1f1f1f;
+
+    /* sombra suave (Material) */
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.1),
+        0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+:root[data-bs-theme="light"] .swal2-html-container {
+    color: #5f6368;
+}
+
+/* botão principal */
+:root[data-bs-theme="light"] .swal2-confirm {
+    background-color: #6750a4 !important;
+    color: #ffffff !important;
+}
+
+:root[data-bs-theme="light"] .swal2-confirm:hover {
+    background-color: #5a4494 !important;
+}
+
+/* botão secundário */
+:root[data-bs-theme="light"] .swal2-cancel {
+    color: #6750a4 !important;
+}
+
+:root[data-bs-theme="light"] .swal2-cancel:hover {
+    background-color: rgba(103, 80, 164, 0.08) !important;
+}
+
+/* input */
+:root[data-bs-theme="light"] .swal2-input {
+    color: #1f1f1f;
+    border-bottom: 2px solid #ccc;
+}
+
+:root[data-bs-theme="light"] .swal2-input:focus {
+    border-bottom: 2px solid #6750a4;
+}
+
+/* ========================= */
+/*  DARK MODE */
+/* ========================= */
+
+:root[data-bs-theme="dark"] .swal2-popup {
+    background-color: #2b2b2b;
+    /* surface */
+    color: #e8eaed;
+
+    /* sombra leve (não modal pesada) */
+    box-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.3),
+        0 8px 16px rgba(0, 0, 0, 0.3);
+
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:root[data-bs-theme="dark"] .swal2-title {
+    color: #ffffff;
+}
+
+:root[data-bs-theme="dark"] .swal2-html-container {
+    color: #cfcfcf;
+}
+
+/* botão principal */
+:root[data-bs-theme="dark"] .swal2-confirm {
+    background-color: #bb86fc !important;
+    color: #000 !important;
+}
+
+:root[data-bs-theme="dark"] .swal2-confirm:hover {
+    background-color: #a66ff0 !important;
+}
+
+/* botão secundário */
+:root[data-bs-theme="dark"] .swal2-cancel {
+    color: #bb86fc !important;
+}
+
+:root[data-bs-theme="dark"] .swal2-cancel:hover {
+    background-color: rgba(187, 134, 252, 0.12) !important;
+}
+
+/* input */
+:root[data-bs-theme="dark"] .swal2-input {
+    color: #e8eaed;
+    border-bottom: 2px solid #5f6368;
+}
+
+:root[data-bs-theme="dark"] .swal2-input:focus {
+    border-bottom: 2px solid #bb86fc;
+}

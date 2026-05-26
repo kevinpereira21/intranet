@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Contatos', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Pessoas</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Nova Pessoa
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="personsTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>Email</th>
+                                <th>Departamento</th>
+                                <th>Ramais</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="personModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Nova Pessoa</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="personForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Email *</label>
+                            <input type="email" id="email" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Departamento *</label>
+                            <select id="department" class="form-select">
+                                <option value="">Selecione...</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Ramal *</label>
+                            <select id="branchLine" class="form-select">
+                                <option value="">Selecione...</option>
+                            </select>
+                        </div>
+
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="active" checked>
+                            <label class="form-check-label" for="active">Ativo</label>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="savePerson()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        let persons     = [];
+        let branchLines = [];
+        let departments = [];
+        let editingId = null;
+        let dataTable;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        const getValue = id => el(id).value.trim();
+
+        async function loadPersons() {
+            try {
+                const response = await fetch('/api/persons');
+                persons = await response.json();
+                console.log(persons);
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar pessoas');
+            }
+        }
+
+        async function loadBranchLines() {
+            try {
+                const response = await fetch('/api/branchlines');
+                branchLines = await response.json();
+                populateBranchLinesSelect();
+            } catch {
+                showErrorAlert('Erro ao carregar ramais');
+            }
+        }
+
+        function populateBranchLinesSelect() {
+            const select = document.getElementById('branchLine');
+            select.innerHTML = '<option value="">Selecione...</option>';
+            branchLines.forEach(bra => {
+                const option = document.createElement('option');
+                option.value = bra.id;
+                option.textContent = bra.number;
+                select.appendChild(option);
+            });
+        }
+
+        async function loadDepartments() {
+            try {
+                const response = await fetch('/api/departments');
+                departments = await response.json();
+                populateDepartmentSelect();
+            } catch {
+                showErrorAlert('Erro ao carregar partidos');
+            }
+        }
+
+        function populateDepartmentSelect() {
+            const select = document.getElementById('department');
+            select.innerHTML = '<option value="">Selecione...</option>';
+            departments.forEach(dep => {
+                const option = document.createElement('option');
+                option.value = dep.id;
+                option.textContent = dep.name;
+                select.appendChild(option);
+            });
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#personsTable').DataTable({
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+                    data: persons,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        { data: 'email' },
+                        {
+                            data: 'department',
+                            render: data => data ? data.name : ''
+                        },
+                        {
+                            data: 'branchLine',
+                            render: data => data ? data.number : ''
+                        },
+                        {
+                            data: 'active',
+                            render: data => data
+                                ? '<span class="badge text-bg-success">Ativo</span>'
+                                : '<span class="badge text-bg-secondary">Inativo</span>'
+                        },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editPerson(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deletePerson(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(persons);
+                dataTable.draw();
+            }
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Nova Pessoa';
+            document.getElementById('personForm').reset();
+            clearAllValidation();
+            new bootstrap.Modal(document.getElementById('personModal')).show();
+        }
+
+        function editPerson(id) {
+            clearAllValidation();
+            const c = persons.find(x => x.id === id);
+            if (!c) return;
+
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Pessoa';
+
+            document.getElementById('name').value = c.name || '';
+            document.getElementById('email').value = c.email || '';
+            document.getElementById('active').checked = c.active !== false;
+            document.getElementById('department').value = c.department ? c.department.id : '';
+            document.getElementById('branchLine').value = c.branchline ? c.brenchline.id : '';
+            new bootstrap.Modal(document.getElementById('personModal')).show();
+        }
+
+        async function savePerson() {
+            clearAllValidation();
+            const nameField = el('name');
+            const emailField = el('email');
+            const departmentField = el('department');
+            const branchLineField = el('branchLine');
+            const activeField = el('active');
+
+            const person = {
+                name: nameField.value.trim(),
+                email: emailField.value.trim(),
+                active: activeField.checked,
+                department: departmentField.value ? { id: parseInt(departmentField.value) } : null,
+                branchLine: branchLineField.value ? { id: parseInt(branchLineField.value) } : null
+            };
+
+
+
+            let hasError = false;
+            if (!person.name) {
+                validateField(nameField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!person.email) {
+                validateField(emailField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!person.department) {
+                validateField(departmentField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!person.branchLine) {
+                validateField(branchLineField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            if (editingId) person.id = editingId;
+
+            try {
+                const method = editingId ? 'PUT' : 'POST';
+                const url = editingId ? `/api/persons/${editingId}` : '/api/persons';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(person)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('personModal')).hide();
+                    loadPersons();
+                    showSuccessAlert('Salvo com sucesso');
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(`Erro: ${error}`);
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deletePerson(id) {
+            const result = await Swal.fire({
+                title: 'Deseja excluir esta pessoa?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                // loading
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                const response = await fetch(`/api/persons/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    Swal.fire({
+                        title: 'Excluído!',
+                        text: 'A pessoa foi removida com sucesso.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+
+                    loadBranchLines();
+                } else {
+                    throw new Error("Erro ao excluir pessoa.");
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error,
+                    icon: 'error'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadPersons();
+            loadDepartments();
+            loadBranchLines();
+        });
+    </script>
+    <script src="/assets/js/masks.js"></script>
+</content>
+
+</html>

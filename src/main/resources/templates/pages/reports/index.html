@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Relatórios', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-0">Relatórios</h1>
+                <p class="text-muted mb-0">Visões operacionais e estratégicas da campanha.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary" onclick="printReport()">
+                    <i class="bi bi-printer"></i> Imprimir
+                </button>
+                <button class="btn btn-primary" onclick="downloadCsv()">
+                    <i class="bi bi-download"></i> CSV
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small text-uppercase">Materiais enviados</div>
+                                <h3 id="kpiMaterialsSent" class="mb-0">0</h3>
+                            </div>
+                            <i class="bi bi-box-seam fs-2 text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small text-uppercase">Pendências</div>
+                                <h3 id="kpiPending" class="mb-0">0</h3>
+                            </div>
+                            <i class="bi bi-hourglass-split fs-2 text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small text-uppercase">Cidades atendidas</div>
+                                <h3 id="kpiServedCities" class="mb-0">0</h3>
+                            </div>
+                            <i class="bi bi-geo-alt fs-2 text-success"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small text-uppercase">Valor em notas</div>
+                                <h3 id="kpiInvoiceAmount" class="mb-0">R$ 0,00</h3>
+                            </div>
+                            <i class="bi bi-receipt fs-2 text-info"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-lg-4">
+                        <label for="reportType" class="form-label">Relatório</label>
+                        <select id="reportType" class="form-select" onchange="renderSelectedReport()">
+                            <option value="executive">Resumo executivo</option>
+                            <option value="inventory">Estoque de materiais</option>
+                            <option value="shipments">Envios de materiais</option>
+                            <option value="pending">Entregas pendentes ou atrasadas</option>
+                            <option value="territory">Prestação por cidade/região</option>
+                            <option value="drivers">Motoristas e desempenho</option>
+                            <option value="contacts">Contatos por cidade/região</option>
+                            <option value="invoices">Notas fiscais / fornecedores</option>
+                            <option value="political">Materiais por partido/cidade/região</option>
+                            <option value="coverage">Cobertura territorial</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <label for="startDate" class="form-label">Data inicial</label>
+                        <input type="date" id="startDate" class="form-control" onchange="renderSelectedReport()">
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <label for="endDate" class="form-label">Data final</label>
+                        <input type="date" id="endDate" class="form-control" onchange="renderSelectedReport()">
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <label for="statusFilter" class="form-label">Status</label>
+                        <select id="statusFilter" class="form-select" onchange="renderSelectedReport()">
+                            <option value="">Todos</option>
+                            <option value="WAITING_SHIPMENT">Aguardando envio</option>
+                            <option value="IN_TRANSIT">Em trânsito</option>
+                            <option value="WAITING_CONTACT">Aguardando contato</option>
+                            <option value="DELIVERED">Entregue</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-lg-2">
+                        <button class="btn btn-outline-secondary w-100" onclick="clearFilters()">
+                            <i class="bi bi-x-circle"></i> Limpar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+                    <div>
+                        <h5 id="reportTitle" class="mb-0">Resumo executivo</h5>
+                        <p id="reportDescription" class="text-muted mb-0 small"></p>
+                    </div>
+                    <span id="reportCount" class="badge bg-secondary align-self-start align-self-lg-center">0 registros</span>
+                </div>
+                <div id="reportEmpty" class="alert alert-info d-none">Nenhum dado encontrado para os filtros selecionados.</div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover w-100" id="reportsTable">
+                        <thead class="table-dark"></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const state = {
+            materials: [],
+            shipments: [],
+            cities: [],
+            drivers: [],
+            contacts: [],
+            invoices: [],
+            currentRows: [],
+            currentColumns: [],
+            dataTable: null
+        };
+
+        const reports = {
+            executive: {
+                title: 'Resumo executivo da campanha',
+                description: 'Indicadores consolidados de materiais, logística, cobertura, cadastros e financeiro.',
+                build: buildExecutiveReport
+            },
+            inventory: {
+                title: 'Estoque de materiais',
+                description: 'Saldo disponível, quantidade comprada e quantidade enviada por material.',
+                build: buildInventoryReport
+            },
+            shipments: {
+                title: 'Envios de materiais',
+                description: 'Relação de envios por período, cidade, motorista, contato, status e itens.',
+                build: buildShipmentsReport
+            },
+            pending: {
+                title: 'Entregas pendentes ou atrasadas',
+                description: 'Envios ainda não entregues, com identificação de pendências antigas.',
+                build: buildPendingReport
+            },
+            territory: {
+                title: 'Prestação por cidade/região',
+                description: 'Distribuição territorial de envios e materiais entregues ou pendentes.',
+                build: buildTerritoryReport
+            },
+            drivers: {
+                title: 'Motoristas e desempenho',
+                description: 'Volume de envios, entregas e pendências agrupados por motorista.',
+                build: buildDriversReport
+            },
+            contacts: {
+                title: 'Contatos por cidade/região',
+                description: 'Base de contatos com total recebido, último envio e cobertura local.',
+                build: buildContactsReport
+            },
+            invoices: {
+                title: 'Notas fiscais / fornecedores',
+                description: 'Notas emitidas, fornecedores, valores e materiais comprados.',
+                build: buildInvoicesReport
+            },
+            political: {
+                title: 'Materiais por partido/cidade/região',
+                description: 'Quantidade distribuída agrupada por partido, cidade, região e material.',
+                build: buildPoliticalReport
+            },
+            coverage: {
+                title: 'Cobertura territorial',
+                description: 'Cidades atendidas e não atendidas, com volume e último envio registrado.',
+                build: buildCoverageReport
+            }
+        };
+
+        const el = id => document.getElementById(id);
+
+        async function loadReports() {
+            try {
+                const [materials, shipments, cities, drivers, contacts, invoices] = await Promise.all([
+                    fetchJson('/api/campaign-materials'),
+                    fetchJson('/api/material-shipments'),
+                    fetchJson('/api/cities'),
+                    fetchJson('/api/drivers'),
+                    fetchJson('/api/contacts'),
+                    fetchJson('/api/invoices')
+                ]);
+
+                state.materials = materials;
+                state.shipments = shipments;
+                state.cities = cities;
+                state.drivers = drivers;
+                state.contacts = contacts;
+                state.invoices = invoices;
+
+                renderKpis();
+                renderSelectedReport();
+            } catch (error) {
+                showErrorAlert('Erro ao carregar relatórios');
+                console.error(error);
+            }
+        }
+
+        async function fetchJson(url) {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`Erro ao carregar ${url}`);
+            return response.json();
+        }
+
+        function renderKpis() {
+            const shipments = filteredShipments();
+            const totalSent = sumShipmentItems(shipments);
+            const pending = shipments.filter(shipment => shipment.status !== 'DELIVERED').length;
+            const servedCities = new Set(shipments.map(shipment => shipment.destinationCity?.id).filter(Boolean)).size;
+            const invoiceAmount = filteredInvoices().reduce((total, invoice) => total + Number(invoice.amount || 0), 0);
+
+            el('kpiMaterialsSent').textContent = totalSent;
+            el('kpiPending').textContent = pending;
+            el('kpiServedCities').textContent = servedCities;
+            el('kpiInvoiceAmount').textContent = formatCurrency(invoiceAmount);
+        }
+
+        function renderSelectedReport() {
+            renderKpis();
+            const reportKey = el('reportType').value;
+            const report = reports[reportKey];
+            const result = report.build();
+
+            el('reportTitle').textContent = report.title;
+            el('reportDescription').textContent = report.description;
+            renderTable(result.columns, result.rows);
+        }
+
+        function renderTable(columns, rows) {
+            state.currentColumns = columns;
+            state.currentRows = rows;
+
+            if (state.dataTable) {
+                state.dataTable.destroy();
+                state.dataTable = null;
+            }
+
+            const table = el('reportsTable');
+            table.querySelector('thead').innerHTML = `<tr>${columns.map(column => `<th>${column.title}</th>`).join('')}</tr>`;
+            table.querySelector('tbody').innerHTML = rows.map(row => {
+                return `<tr>${columns.map(column => `<td>${column.render ? column.render(row[column.key], row) : escapeHtml(row[column.key])}</td>`).join('')}</tr>`;
+            }).join('');
+
+            el('reportCount').textContent = `${rows.length} ${rows.length === 1 ? 'registro' : 'registros'}`;
+            el('reportEmpty').classList.toggle('d-none', rows.length > 0);
+
+            state.dataTable = $('#reportsTable').DataTable({
+                language: { url: '/assets/vendors/DataTables/pt-BR.json' },
+                pageLength: 10,
+                order: []
+            });
+        }
+
+        function filteredShipments() {
+            const start = el('startDate').value;
+            const end = el('endDate').value;
+            const status = el('statusFilter').value;
+
+            return state.shipments.filter(shipment => {
+                const date = shipment.shippingDate || '';
+                if (start && date < start) return false;
+                if (end && date > end) return false;
+                if (status && shipment.status !== status) return false;
+                return true;
+            });
+        }
+
+        function filteredInvoices() {
+            const start = el('startDate').value;
+            const end = el('endDate').value;
+
+            return state.invoices.filter(invoice => {
+                const date = invoice.date || '';
+                if (start && date < start) return false;
+                if (end && date > end) return false;
+                return true;
+            });
+        }
+
+        function buildExecutiveReport() {
+            const shipments = filteredShipments();
+            const invoices = filteredInvoices();
+            const delivered = shipments.filter(shipment => shipment.status === 'DELIVERED').length;
+            const pending = shipments.filter(shipment => shipment.status !== 'DELIVERED').length;
+            const totalStock = state.materials.reduce((total, material) => total + Number(material.quantity || 0), 0);
+            const invoiceAmount = invoices.reduce((total, invoice) => total + Number(invoice.amount || 0), 0);
+            const servedCities = new Set(shipments.map(shipment => shipment.destinationCity?.id).filter(Boolean)).size;
+
+            return {
+                columns: [
+                    { key: 'indicator', title: 'Indicador' },
+                    { key: 'value', title: 'Valor' },
+                    { key: 'note', title: 'Observação' }
+                ],
+                rows: [
+                    { indicator: 'Materiais enviados', value: sumShipmentItems(shipments), note: 'Soma de todos os itens enviados no período.' },
+                    { indicator: 'Envios registrados', value: shipments.length, note: 'Total de remessas cadastradas.' },
+                    { indicator: 'Envios entregues', value: delivered, note: 'Remessas com status Entregue.' },
+                    { indicator: 'Envios pendentes', value: pending, note: 'Remessas em qualquer status anterior à entrega.' },
+                    { indicator: 'Cidades atendidas', value: servedCities, note: 'Cidades com pelo menos um envio filtrado.' },
+                    { indicator: 'Materiais em estoque', value: totalStock, note: 'Saldo atual cadastrado em materiais.' },
+                    { indicator: 'Motoristas cadastrados', value: state.drivers.length, note: 'Motoristas disponíveis no cadastro.' },
+                    { indicator: 'Contatos cadastrados', value: state.contacts.length, note: 'Contatos disponíveis no cadastro.' },
+                    { indicator: 'Notas fiscais', value: invoices.length, note: 'Notas dentro do período filtrado.' },
+                    { indicator: 'Valor total em notas', value: formatCurrency(invoiceAmount), note: 'Soma do campo valor das notas filtradas.' }
+                ]
+            };
+        }
+
+        function buildInventoryReport() {
+            const sentByMaterial = groupShipmentItems(filteredShipments(), item => item.campaignMaterial?.id || 'sem-material');
+            const purchasedByMaterial = groupInvoiceItems(filteredInvoices(), item => item.campaignMaterial?.id || 'sem-material');
+
+            return {
+                columns: [
+                    { key: 'material', title: 'Material' },
+                    { key: 'stock', title: 'Estoque atual' },
+                    { key: 'purchased', title: 'Comprado' },
+                    { key: 'sent', title: 'Enviado' },
+                    { key: 'status', title: 'Situação', render: value => stockBadge(value) }
+                ],
+                rows: state.materials.map(material => {
+                    const stock = Number(material.quantity || 0);
+                    return {
+                        material: material.name || '-',
+                        stock,
+                        purchased: purchasedByMaterial.get(material.id) || 0,
+                        sent: sentByMaterial.get(material.id) || 0,
+                        status: stock <= 0 ? 'Esgotado' : stock <= 10 ? 'Baixo estoque' : 'Disponível'
+                    };
+                })
+            };
+        }
+
+        function buildShipmentsReport() {
+            return {
+                columns: shipmentColumns(),
+                rows: filteredShipments().map(shipmentRow)
+            };
+        }
+
+        function buildPendingReport() {
+            const today = new Date().toISOString().slice(0, 10);
+            return {
+                columns: [
+                    { key: 'id', title: 'ID' },
+                    { key: 'date', title: 'Data' },
+                    { key: 'city', title: 'Cidade' },
+                    { key: 'driver', title: 'Motorista' },
+                    { key: 'contact', title: 'Contato' },
+                    { key: 'status', title: 'Status', render: value => statusBadge(value) },
+                    { key: 'pendingType', title: 'Pendência', render: value => pendingBadge(value) },
+                    { key: 'quantity', title: 'Itens' }
+                ],
+                rows: filteredShipments()
+                    .filter(shipment => shipment.status !== 'DELIVERED')
+                    .map(shipment => ({
+                        ...shipmentRow(shipment),
+                        pendingType: shipment.shippingDate && shipment.shippingDate < today ? 'Atrasado' : 'Pendente'
+                    }))
+            };
+        }
+
+        function buildTerritoryReport() {
+            const groups = new Map();
+            filteredShipments().forEach(shipment => {
+                const city = shipment.destinationCity;
+                const key = city?.id || 'sem-cidade';
+                const entry = getGroup(groups, key, {
+                    region: city?.region?.name || '-',
+                    city: city?.name || '-',
+                    shipments: 0,
+                    delivered: 0,
+                    pending: 0,
+                    quantity: 0,
+                    contacts: new Set()
+                });
+
+                entry.shipments++;
+                entry.quantity += sumShipmentItems([shipment]);
+                if (shipment.status === 'DELIVERED') entry.delivered++;
+                if (shipment.status !== 'DELIVERED') entry.pending++;
+                if (shipment.contactInCity?.id) entry.contacts.add(shipment.contactInCity.id);
+            });
+
+            return {
+                columns: [
+                    { key: 'region', title: 'Região' },
+                    { key: 'city', title: 'Cidade' },
+                    { key: 'shipments', title: 'Envios' },
+                    { key: 'quantity', title: 'Materiais' },
+                    { key: 'delivered', title: 'Entregues' },
+                    { key: 'pending', title: 'Pendentes' },
+                    { key: 'contacts', title: 'Contatos acionados' }
+                ],
+                rows: Array.from(groups.values()).map(row => ({ ...row, contacts: row.contacts.size }))
+            };
+        }
+
+        function buildDriversReport() {
+            const groups = new Map();
+            filteredShipments().forEach(shipment => {
+                const driver = shipment.driver;
+                const key = driver?.id || 'sem-motorista';
+                const entry = getGroup(groups, key, {
+                    driver: driver?.name || '-',
+                    phone: driver?.phone || '-',
+                    shipments: 0,
+                    delivered: 0,
+                    pending: 0,
+                    quantity: 0,
+                    cities: new Set(),
+                    lastShipment: ''
+                });
+
+                entry.shipments++;
+                entry.quantity += sumShipmentItems([shipment]);
+                if (shipment.status === 'DELIVERED') entry.delivered++;
+                if (shipment.status !== 'DELIVERED') entry.pending++;
+                if (shipment.destinationCity?.name) entry.cities.add(shipment.destinationCity.name);
+                if (!entry.lastShipment || shipment.shippingDate > entry.lastShipment) entry.lastShipment = shipment.shippingDate || '';
+            });
+
+            return {
+                columns: [
+                    { key: 'driver', title: 'Motorista' },
+                    { key: 'phone', title: 'Telefone' },
+                    { key: 'shipments', title: 'Envios' },
+                    { key: 'delivered', title: 'Entregues' },
+                    { key: 'pending', title: 'Pendentes' },
+                    { key: 'quantity', title: 'Materiais' },
+                    { key: 'cities', title: 'Cidades' },
+                    { key: 'lastShipment', title: 'Último envio' }
+                ],
+                rows: Array.from(groups.values()).map(row => ({
+                    ...row,
+                    cities: row.cities.size,
+                    lastShipment: formatDate(row.lastShipment)
+                }))
+            };
+        }
+
+        function buildContactsReport() {
+            const groups = new Map();
+            filteredShipments().forEach(shipment => {
+                const contact = shipment.contactInCity;
+                if (!contact?.id) return;
+                const entry = getGroup(groups, contact.id, {
+                    contact: contact.name || '-',
+                    phone: contact.phone || '-',
+                    city: contact.city?.name || shipment.destinationCity?.name || '-',
+                    region: contact.city?.region?.name || shipment.destinationCity?.region?.name || '-',
+                    party: contact.politicalParty?.name || '-',
+                    shipments: 0,
+                    quantity: 0,
+                    lastShipment: ''
+                });
+
+                entry.shipments++;
+                entry.quantity += sumShipmentItems([shipment]);
+                if (!entry.lastShipment || shipment.shippingDate > entry.lastShipment) entry.lastShipment = shipment.shippingDate || '';
+            });
+
+            state.contacts.forEach(contact => {
+                if (!groups.has(contact.id)) {
+                    groups.set(contact.id, {
+                        contact: contact.name || '-',
+                        phone: contact.phone || '-',
+                        city: contact.city?.name || '-',
+                        region: contact.city?.region?.name || '-',
+                        party: contact.politicalParty?.name || '-',
+                        shipments: 0,
+                        quantity: 0,
+                        lastShipment: ''
+                    });
+                }
+            });
+
+            return {
+                columns: [
+                    { key: 'contact', title: 'Contato' },
+                    { key: 'phone', title: 'Telefone' },
+                    { key: 'city', title: 'Cidade' },
+                    { key: 'region', title: 'Região' },
+                    { key: 'party', title: 'Partido' },
+                    { key: 'shipments', title: 'Envios recebidos' },
+                    { key: 'quantity', title: 'Materiais recebidos' },
+                    { key: 'lastShipment', title: 'Último recebimento' }
+                ],
+                rows: Array.from(groups.values()).map(row => ({ ...row, lastShipment: formatDate(row.lastShipment) }))
+            };
+        }
+
+        function buildInvoicesReport() {
+            return {
+                columns: [
+                    { key: 'number', title: 'Número' },
+                    { key: 'date', title: 'Data' },
+                    { key: 'supplier', title: 'Fornecedor' },
+                    { key: 'items', title: 'Materiais' },
+                    { key: 'quantity', title: 'Quantidade' },
+                    { key: 'amount', title: 'Valor', render: value => formatCurrency(value) }
+                ],
+                rows: filteredInvoices().map(invoice => ({
+                    number: invoice.number || '-',
+                    date: formatDate(invoice.date),
+                    supplier: invoice.supplier?.name || '-',
+                    items: (invoice.items || []).map(item => item.campaignMaterial?.name || '-').join(', '),
+                    quantity: (invoice.items || []).reduce((total, item) => total + Number(item.quantity || 0), 0),
+                    amount: Number(invoice.amount || 0)
+                }))
+            };
+        }
+
+        function buildPoliticalReport() {
+            const groups = new Map();
+            filteredShipments().forEach(shipment => {
+                (shipment.items || []).forEach(item => {
+                    const party = shipment.contactInCity?.politicalParty?.name || shipment.driver?.politicalParty?.name || 'Sem partido';
+                    const city = shipment.destinationCity?.name || '-';
+                    const region = shipment.destinationCity?.region?.name || '-';
+                    const material = item.campaignMaterial?.name || '-';
+                    const key = `${party}|${city}|${region}|${material}`;
+                    const entry = getGroup(groups, key, { party, city, region, material, quantity: 0, shipments: new Set() });
+                    entry.quantity += Number(item.quantity || 0);
+                    entry.shipments.add(shipment.id);
+                });
+            });
+
+            return {
+                columns: [
+                    { key: 'party', title: 'Partido' },
+                    { key: 'city', title: 'Cidade' },
+                    { key: 'region', title: 'Região' },
+                    { key: 'material', title: 'Material' },
+                    { key: 'quantity', title: 'Quantidade' },
+                    { key: 'shipments', title: 'Envios' }
+                ],
+                rows: Array.from(groups.values()).map(row => ({ ...row, shipments: row.shipments.size }))
+            };
+        }
+
+        function buildCoverageReport() {
+            const shipmentsByCity = new Map();
+            filteredShipments().forEach(shipment => {
+                const cityId = shipment.destinationCity?.id;
+                if (!cityId) return;
+                const entry = getGroup(shipmentsByCity, cityId, { shipments: 0, quantity: 0, lastShipment: '' });
+                entry.shipments++;
+                entry.quantity += sumShipmentItems([shipment]);
+                if (!entry.lastShipment || shipment.shippingDate > entry.lastShipment) entry.lastShipment = shipment.shippingDate || '';
+            });
+
+            return {
+                columns: [
+                    { key: 'city', title: 'Cidade' },
+                    { key: 'state', title: 'UF' },
+                    { key: 'region', title: 'Região' },
+                    { key: 'coverage', title: 'Cobertura', render: value => coverageBadge(value) },
+                    { key: 'shipments', title: 'Envios' },
+                    { key: 'quantity', title: 'Materiais' },
+                    { key: 'lastShipment', title: 'Último envio' }
+                ],
+                rows: state.cities.map(city => {
+                    const entry = shipmentsByCity.get(city.id) || { shipments: 0, quantity: 0, lastShipment: '' };
+                    return {
+                        city: city.name || '-',
+                        state: city.state || '-',
+                        region: city.region?.name || '-',
+                        coverage: entry.shipments > 0 ? 'Atendida' : 'Não atendida',
+                        shipments: entry.shipments,
+                        quantity: entry.quantity,
+                        lastShipment: formatDate(entry.lastShipment)
+                    };
+                })
+            };
+        }
+
+        function shipmentColumns() {
+            return [
+                { key: 'id', title: 'ID' },
+                { key: 'date', title: 'Data' },
+                { key: 'city', title: 'Cidade' },
+                { key: 'region', title: 'Região' },
+                { key: 'driver', title: 'Motorista' },
+                { key: 'contact', title: 'Contato' },
+                { key: 'status', title: 'Status', render: value => statusBadge(value) },
+                { key: 'items', title: 'Itens' },
+                { key: 'quantity', title: 'Quantidade' }
+            ];
+        }
+
+        function shipmentRow(shipment) {
+            return {
+                id: shipment.id,
+                date: formatDate(shipment.shippingDate),
+                city: shipment.destinationCity?.name || '-',
+                region: shipment.destinationCity?.region?.name || '-',
+                driver: shipment.driver?.name || '-',
+                contact: shipment.contactInCity?.name || '-',
+                status: shipment.status || '-',
+                items: (shipment.items || []).map(item => `${item.campaignMaterial?.name || '-'} (${item.quantity || 0})`).join(', '),
+                quantity: sumShipmentItems([shipment])
+            };
+        }
+
+        function groupShipmentItems(shipments, keyFn) {
+            const groups = new Map();
+            shipments.forEach(shipment => {
+                (shipment.items || []).forEach(item => {
+                    const key = keyFn(item, shipment);
+                    groups.set(key, (groups.get(key) || 0) + Number(item.quantity || 0));
+                });
+            });
+            return groups;
+        }
+
+        function groupInvoiceItems(invoices, keyFn) {
+            const groups = new Map();
+            invoices.forEach(invoice => {
+                (invoice.items || []).forEach(item => {
+                    const key = keyFn(item, invoice);
+                    groups.set(key, (groups.get(key) || 0) + Number(item.quantity || 0));
+                });
+            });
+            return groups;
+        }
+
+        function getGroup(map, key, initialValue) {
+            if (!map.has(key)) map.set(key, initialValue);
+            return map.get(key);
+        }
+
+        function sumShipmentItems(shipments) {
+            return shipments.reduce((total, shipment) => {
+                return total + (shipment.items || []).reduce((itemTotal, item) => itemTotal + Number(item.quantity || 0), 0);
+            }, 0);
+        }
+
+        function formatDate(value) {
+            if (!value) return '-';
+            return new Date(`${value}T00:00:00`).toLocaleDateString('pt-BR');
+        }
+
+        function formatCurrency(value) {
+            return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function statusText(status) {
+            return {
+                WAITING_SHIPMENT: 'Aguardando envio',
+                IN_TRANSIT: 'Em trânsito',
+                WAITING_CONTACT: 'Aguardando contato',
+                DELIVERED: 'Entregue'
+            }[status] || status || '-';
+        }
+
+        function statusBadge(status) {
+            const classes = {
+                WAITING_SHIPMENT: 'bg-secondary',
+                IN_TRANSIT: 'bg-primary',
+                WAITING_CONTACT: 'bg-warning text-dark',
+                DELIVERED: 'bg-success'
+            };
+            return `<span class="badge ${classes[status] || 'bg-secondary'}">${statusText(status)}</span>`;
+        }
+
+        function pendingBadge(value) {
+            return `<span class="badge ${value === 'Atrasado' ? 'bg-danger' : 'bg-warning text-dark'}">${value}</span>`;
+        }
+
+        function stockBadge(value) {
+            const classes = {
+                Esgotado: 'bg-danger',
+                'Baixo estoque': 'bg-warning text-dark',
+                'Disponível': 'bg-success'
+            };
+            return `<span class="badge ${classes[value] || 'bg-secondary'}">${value}</span>`;
+        }
+
+        function coverageBadge(value) {
+            return `<span class="badge ${value === 'Atendida' ? 'bg-success' : 'bg-secondary'}">${value}</span>`;
+        }
+
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        function clearFilters() {
+            el('startDate').value = '';
+            el('endDate').value = '';
+            el('statusFilter').value = '';
+            renderSelectedReport();
+        }
+
+        function downloadCsv() {
+            const rows = [state.currentColumns.map(column => column.title)];
+            state.currentRows.forEach(row => {
+                rows.push(state.currentColumns.map(column => stripHtml(column.render ? column.render(row[column.key], row) : row[column.key])));
+            });
+
+            const csv = rows.map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(';')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${el('reportType').value}-campanhagov.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function stripHtml(value) {
+            const template = document.createElement('template');
+            template.innerHTML = value ?? '';
+            return template.content.textContent || template.content.innerText || value || '';
+        }
+
+        function printReport() {
+            window.print();
+        }
+
+        document.addEventListener('DOMContentLoaded', loadReports);
+    </script>
+</content>
+
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Contatos', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Campanhas</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Nova Campanha
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="campaignsTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="campaignModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Nova Campanha</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="campaignForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveCampaign()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        let campaigns = [];
+        let editingId = null;
+        let dataTable;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        const getValue = id => el(id).value.trim();
+
+        async function loadCampaigns() {
+            try {
+                const response = await fetch('/api/campaigns');
+                campaigns = await response.json();
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar campanhas');
+            }
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#campaignsTable').DataTable({
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+                    data: campaigns,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editCampaign(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteCampaign(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(campaigns);
+                dataTable.draw();
+            }
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Nova Campanha';
+            document.getElementById('campaignForm').reset();
+            clearAllValidation();
+            new bootstrap.Modal(document.getElementById('campaignModal')).show();
+        }
+
+        function editCampaign(id) {
+            clearAllValidation();
+            const c = campaigns.find(x => x.id === id);
+            if (!c) return;
+
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Campanha';
+
+            document.getElementById('name').value = c.name || '';
+            new bootstrap.Modal(document.getElementById('campaignModal')).show();
+        }
+
+        async function saveCampaign() {
+            clearAllValidation();
+            const nameField = el('name');
+
+            const campaign = {
+                name: nameField.value.trim()
+            };
+
+            let hasError = false;
+            if (!campaign.name) {
+                validateField(nameField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            if (editingId) campaign.id = editingId;
+
+            try {
+                const method = editingId ? 'PUT' : 'POST';
+                const url = editingId ? `/api/campaigns/${editingId}` : '/api/campaigns';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(campaign)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('campaignModal')).hide();
+                    loadCampaigns();
+                    showSuccessAlert('Salvo com sucesso');
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(`Erro: ${error}`);
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deleteCampaign(id) {
+            const result = await Swal.fire({
+                title: 'Deseja excluir esta campanha?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                // loading
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                const response = await fetch(`/api/campaigns/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    Swal.fire({
+                        title: 'Excluído!',
+                        text: 'A campanha foi removida com sucesso.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+
+                    loadCampaigns();
+                } else {
+                    throw new Error("Erro ao excluir saldo.");
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error,
+                    icon: 'error'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCampaigns();
+        });
+    </script>
+    <script src="/assets/js/masks.js"></script>
+</content>
+
+</html>

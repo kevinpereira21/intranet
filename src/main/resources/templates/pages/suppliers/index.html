@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Fornecedores', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Fornecedores</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Novo Fornecedor
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="suppliersTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>CNPJ</th>
+                                <th>Email</th>
+                                <th>Telefone</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="supplierModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Novo Fornecedor</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="supplierForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">CNPJ *</label>
+                            <input type="text" id="cnpj" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" id="email" class="form-control">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Telefone</label>
+                            <input type="text" id="phone" class="form-control">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Endereço</label>
+                            <input type="text" id="address" class="form-control">
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveSupplier()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        let suppliers = [];
+        let editingId = null;
+        let dataTable;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        const getValue = id => el(id).value.trim();
+
+        async function loadSuppliers() {
+            try {
+                const response = await fetch('/api/suppliers');
+                suppliers = await response.json();
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar fornecedores');
+            }
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#suppliersTable').DataTable({
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+                    data: suppliers,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        { data: 'cnpj' },
+                        { data: 'email' },
+                        { data: 'phone' },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editSupplier(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteSupplier(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(suppliers);
+                dataTable.draw();
+            }
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Novo Fornecedor';
+            document.getElementById('supplierForm').reset();
+            clearAllValidation();
+            new bootstrap.Modal(document.getElementById('supplierModal')).show();
+        }
+
+        function editSupplier(id) {
+            clearAllValidation();
+            const s = suppliers.find(x => x.id === id);
+            if (!s) return;
+
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Fornecedor';
+
+            document.getElementById('name').value = s.name || '';
+            document.getElementById('cnpj').value = s.cnpj || '';
+            document.getElementById('email').value = s.email || '';
+            document.getElementById('phone').value = s.phone || '';
+            document.getElementById('address').value = s.address || '';
+
+            new bootstrap.Modal(document.getElementById('supplierModal')).show();
+        }
+
+        async function saveSupplier() {
+            clearAllValidation();
+            const nameField = el('name');
+            const cnpjField = el('cnpj');
+
+            const supplier = {
+                name: nameField.value.trim(),
+                cnpj: cnpjField.value.trim(),
+                email: getValue('email'),
+                phone: getValue('phone'),
+                address: getValue('address')
+            };
+
+            let hasError = false;
+            if (!supplier.name) {
+                validateField(nameField, 'Campo obrigatório');
+                hasError = true;
+            }
+            if (!supplier.cnpj) {
+                validateField(cnpjField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            if (editingId) supplier.id = editingId;
+
+            try {
+                const method = editingId ? 'PUT' : 'POST';
+                const url = editingId ? `/api/suppliers/${editingId}` : '/api/suppliers';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(supplier)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('supplierModal')).hide();
+                    loadSuppliers();
+                    showSuccessAlert('Salvo com sucesso');
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(`Erro: ${error}`);
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deleteSupplier(id) {
+            const result = await Swal.fire({
+                title: 'Deseja excluir este fornecedor?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                // loading
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                const response = await fetch(`/api/suppliers/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    await loadSuppliers();
+
+                    Swal.fire({
+                        title: 'Excluído!',
+                        text: 'O fornecedor foi removido com sucesso.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                } else {
+                    throw new Error('Erro ao excluir fornecedor.');
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error,
+                    icon: 'error'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadSuppliers);
+    </script>
+    <script src="/assets/js/masks.js"></script>
+</content>
+
+</html>

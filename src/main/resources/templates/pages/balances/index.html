@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Contatos', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Saldos</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Novo Saldo
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="balancesTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>Saldo</th>
+                                <th>Campanha</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="balanceModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Novo Saldo</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="balanceForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Valor do Saldo *</label>
+                            <input type="text" id="balance" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+
+                        <div class="mb-3">
+                            <label class="form-label">Campanha *</label>
+                            <select id="campaign" class="form-select" required>
+                                <option value="">Selecione...</option>
+                            </select>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveBalance()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        let balances = [];
+        let campaigns = [];
+        let editingId = null;
+        let dataTable;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        const getValue = id => el(id).value.trim();
+
+        async function loadBalances() {
+            try {
+                const response = await fetch('/api/balances');
+                balances = await response.json();
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar saldos');
+            }
+        }
+
+        async function loadCampaigns() {
+            try {
+                const response = await fetch('/api/campaigns');
+                campaigns = await response.json();
+
+                const select = document.getElementById('campaign');
+                select.innerHTML = '<option value="">Selecione...</option>';
+
+                campaigns.forEach(c => {
+                    select.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+                });
+            } catch {
+                showErrorAlert('Erro ao carregar campanhas');
+            }
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#balancesTable').DataTable({
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+                    data: balances,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        { data: 'balance' },
+                        {
+                            data: 'campaign',
+                            render: data => data ? data.name : ''
+                        },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editBalance(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteBalance(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(balances);
+                dataTable.draw();
+            }
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Novo Saldo';
+            document.getElementById('balanceForm').reset();
+            clearAllValidation();
+            new bootstrap.Modal(document.getElementById('balanceModal')).show();
+        }
+
+        function editBalance(id) {
+            clearAllValidation();
+            const b = balances.find(x => x.id === id);
+            if (!b) return;
+
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Saldo';
+
+            document.getElementById('name').value = b.name || '';
+            document.getElementById('balance').value = b.balance || '';
+            document.getElementById('campaign').value = b.campaign ? b.campaign.id : '';
+
+            new bootstrap.Modal(document.getElementById('balanceModal')).show();
+        }
+
+        async function saveBalance() {
+            clearAllValidation();
+            const nameField = el('name');
+            const balanceField = el('balance');
+            const campaignField = el('campaign');
+
+            const balance = {
+                name: nameField.value.trim(),
+                balance: parseFloat(
+                    balanceField.value
+                        .replace('.', '')
+                        .replace(',', '.')
+                ),
+                campaign: campaignField.value
+                    ? { id: Number(campaignField.value) }
+                    : null
+            };
+
+            let hasError = false;
+            if (!balance.name) {
+                validateField(nameField, 'Campo obrigatório');
+                hasError = true;
+            }
+            if (!balance.balance) {
+                validateField(balanceField, 'Campo obrigatório');
+                hasError = true;
+            }
+            if (!balance.campaign) {
+                validateField(campaignField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            if (editingId) balance.id = editingId;
+
+            try {
+                const method = editingId ? 'PUT' : 'POST';
+                const url = editingId ? `/api/balances/${editingId}` : '/api/balances';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(balance)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('balanceModal')).hide();
+                    loadBalances();
+                    showSuccessAlert('Salvo com sucesso');
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(`Erro: ${error}`);
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deleteBalance(id) {
+            const result = await Swal.fire({
+                title: 'Deseja excluir este saldo?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                // loading
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                const response = await fetch(`/api/balances/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    Swal.fire({
+                        title: 'Excluído!',
+                        text: 'O saldo foi removido com sucesso.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+
+                    loadBalances();
+                } else {
+                    throw new Error("Erro ao excluir saldo.");
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error,
+                    icon: 'error'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadBalances();
+            loadCampaigns();
+        });
+    </script>
+    <script src="/assets/js/masks.js"></script>
+</content>
+
+</html>

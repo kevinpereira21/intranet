@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Categorias de Ticket', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Categorias de Ticket</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Nova Categoria
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="ticketCategoriesTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>Departamento</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="ticketCategoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Nova Categoria</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="ticketCategoryForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Departamento *</label>
+                            <select id="department" class="form-select" required>
+                                <option value="">Selecione...</option>
+                            </select>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveTicketCategory()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        let ticketCategories = [];
+        let departments = [];
+        let editingId = null;
+        let dataTable;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        const getValue = id => el(id).value.trim();
+
+        async function loadDepartments() {
+            try {
+                const response = await fetch('/api/departments');
+                departments = await response.json();
+                const select = el('department');
+                select.innerHTML = '<option value="">Selecione...</option>';
+                departments.forEach(d => {
+                    const o = document.createElement('option');
+                    o.value = d.id;
+                    o.textContent = d.name;
+                    select.appendChild(o);
+                });
+            } catch {
+                showErrorAlert('Erro ao carregar departamentos');
+            }
+        }
+
+        async function loadTicketCategories() {
+            try {
+                const response = await fetch('/api/ticketcategories');
+                ticketCategories = await response.json();
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar categorias');
+            }
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#ticketCategoriesTable').DataTable({
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+                    data: ticketCategories,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        { data: 'department', render: d => d ? d.name : '' },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editTicketCategory(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteTicketCategory(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(ticketCategories);
+                dataTable.draw();
+            }
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            document.getElementById('modalTitle').textContent = 'Nova Categoria';
+            document.getElementById('ticketCategoryForm').reset();
+            clearAllValidation();
+            loadDepartments();
+            new bootstrap.Modal(document.getElementById('ticketCategoryModal')).show();
+        }
+
+        function editTicketCategory(id) {
+            clearAllValidation();
+            const c = ticketCategories.find(x => x.id === id);
+            if (!c) return;
+
+            editingId = id;
+            document.getElementById('modalTitle').textContent = 'Editar Categoria';
+
+            document.getElementById('name').value = c.name || '';
+            loadDepartments().then(() => {
+                if (c.department) document.getElementById('department').value = c.department.id;
+            });
+
+            new bootstrap.Modal(document.getElementById('ticketCategoryModal')).show();
+        }
+
+        async function saveTicketCategory() {
+            clearAllValidation();
+            const nameField = el('name');
+            const departmentField = el('department');
+
+            const ticketCategory = {
+                name: nameField.value.trim(),
+                department: departmentField.value ? { id: parseInt(departmentField.value) } : null
+            };
+
+            let hasError = false;
+            if (!ticketCategory.name) {
+                validateField(nameField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!ticketCategory.department) {
+                validateField(departmentField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            if (editingId) ticketCategory.id = editingId;
+
+            try {
+                const method = editingId ? 'PUT' : 'POST';
+                const url = editingId ? `/api/ticketcategories/${editingId}` : '/api/ticketcategories';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ticketCategory)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('ticketCategoryModal')).hide();
+                    loadTicketCategories();
+                    showSuccessAlert('Salvo com sucesso');
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(`Erro: ${error}`);
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deleteTicketCategory(id) {
+            const result = await Swal.fire({
+                title: 'Deseja excluir esta categoria?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                const response = await fetch(`/api/ticketcategories/${id}`, { method: 'DELETE' });
+
+                if (response.ok) {
+                    Swal.fire({
+                        title: 'Excluído!',
+                        text: 'A categoria foi removida com sucesso.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+
+                    loadTicketCategories();
+                } else {
+                    throw new Error('Erro ao excluir categoria.');
+                }
+            } catch (error) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error,
+                    icon: 'error'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTicketCategories();
+        });
+    </script>
+    <script src="/assets/js/masks.js"></script>
+</content>
+
+</html>

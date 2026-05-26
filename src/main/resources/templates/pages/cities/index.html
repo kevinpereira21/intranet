@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Cidades', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Cidades</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Nova Cidade
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="citiesTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>Estado</th>
+                                <th>Região</th>
+                                <th>População</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Cidade -->
+    <div class="modal fade" id="cityModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Nova Cidade</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="cityForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Estado *</label>
+                            <select id="state" class="form-select" required></select>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Região</label>
+                            <div class="input-group">
+                                <select id="regionId" class="form-select"></select>
+                                <button class="btn btn-outline-secondary" type="button" onclick="openRegionModal()">
+                                    <i class="bi bi-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">População</label>
+                            <input type="number" id="population" class="form-control" min="0">
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveCity()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Região -->
+    <div class="modal fade" id="regionModal" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6>Nova Região</h6>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="inlineRegionForm">
+                        <input type="text" id="regionName" class="form-control mb-2" placeholder="Nome" required>
+                        <select id="regionType" class="form-select" required>
+                            <option value="">Tipo</option>
+                            <option value="URBAN">Urbana</option>
+                            <option value="RURAL">Rural</option>
+                            <option value="METROPOLITAN">Metropolitana</option>
+                        </select>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveInlineRegion()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        let cities = [];
+        let regions = [];
+        let editingId = null;
+        let dataTable;
+
+        const el = id => document.getElementById(id);
+
+        const states = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        async function loadCities() {
+            const res = await fetch('/api/cidades');
+            cities = await res.json();
+            renderTable();
+        }
+
+        async function loadRegions() {
+            const res = await fetch('/api/regioes');
+            regions = await res.json();
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#citiesTable').DataTable({
+                    language: { url: '/assets/vendors/DataTables/pt-BR.json' },
+                    data: cities,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        { data: 'state' },
+                        { data: 'region', render: d => d ? d.name : '' },
+                        { data: 'population', render: d => d ? d.toLocaleString('pt-BR') : '' },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (d, t, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editCity(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteCity(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear().rows.add(cities).draw();
+            }
+        }
+
+        function populateState() {
+            el('state').innerHTML =
+                '<option value="">Selecione...</option>' +
+                states.map(s => `<option value="${s}">${s}</option>`).join('');
+        }
+
+        function populateRegion() {
+            el('regionId').innerHTML =
+                '<option value="">Selecione...</option>' +
+                regions.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+        }
+
+        function openCreateModal() {
+            clearAllValidation();
+            editingId = null;
+            el('modalTitle').textContent = 'Nova Cidade';
+            el('cityForm').reset();
+            populateState();
+            populateRegion();
+            new bootstrap.Modal(el('cityModal')).show();
+        }
+
+        function editCity(id) {
+            clearAllValidation();
+            const c = cities.find(x => x.id === id);
+            if (!c) return;
+
+            editingId = id;
+            el('modalTitle').textContent = 'Editar Cidade';
+
+            populateState();
+            populateRegion();
+
+            el('name').value = c.name || '';
+            el('state').value = c.state || '';
+            el('regionId').value = c.region ? c.region.id : '';
+            el('population').value = c.population || '';
+
+            new bootstrap.Modal(el('cityModal')).show();
+        }
+
+        async function saveCity() {
+            clearAllValidation();
+            const cityField = el('name');
+            const stateField = el('state');
+
+            const city = {
+                name: cityField.value.trim(),
+                state: stateField.value
+            };
+
+            if (el('population').value) {
+                city.population = parseInt(el('population').value);
+            }
+
+            if (el('regionId').value) {
+                city.region = { id: parseInt(el('regionId').value) };
+            }
+
+            let hasError = false;
+            if (!city.name) {
+                validateField(cityField, 'Campo obrigatório');
+                hasError = true;
+            }
+            if (!city.state) {
+                validateField(stateField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            if (editingId) city.id = editingId;
+
+            const method = editingId ? 'PUT' : 'POST';
+            const url = editingId ? `/api/cidades/${editingId}` : '/api/cidades';
+
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(city)
+            });
+
+            if (res.ok) {
+                bootstrap.Modal.getInstance(el('cityModal')).hide();
+                loadCities();
+                showSuccessAlert('Salvo com sucesso');
+            } else {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deleteCity(id) {
+            const confirm = await Swal.fire({
+                title: 'Tem certeza?',
+                icon: 'warning',
+                showCancelButton: true
+            });
+
+            if (!confirm.isConfirmed) return;
+
+            await fetch(`/api/cidades/${id}`, { method: 'DELETE' });
+            loadCities();
+        }
+
+        function openRegionModal() {
+            el('inlineRegionForm').reset();
+            new bootstrap.Modal(el('regionModal')).show();
+        }
+
+        async function saveInlineRegion() {
+            const region = {
+                name: el('regionName').value.trim(),
+                type: el('regionType').value
+            };
+
+            if (!region.name || !region.type) {
+                showWarningAlert('Preencha os campos da região');
+                return;
+            }
+
+            const res = await fetch('/api/regioes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(region)
+            });
+
+            if (res.ok) {
+                const newRegion = await res.json();
+                regions.push(newRegion);
+                populateRegion();
+                el('regionId').value = newRegion.id;
+                bootstrap.Modal.getInstance(el('regionModal')).hide();
+                showSuccessAlert('Região criada com sucesso');
+            } else {
+                showDangerAlert('Erro ao criar região');
+            }
+        }
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadRegions();
+            loadCities();
+        });
+    </script>
+</content>
+
+</html>

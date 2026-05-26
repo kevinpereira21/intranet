@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Usuários', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Usuários</h1>
+            <a href="/users/create" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Novo Usuário
+            </a>
+        </div>
+
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Usuário</th>
+                                <th>Pessoa</th>
+                                <th>Perfis</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="userItem : ${users}">
+                                <td th:text="${userItem.id}"></td>
+                                <td th:text="${userItem.username}"></td>
+                                <td>
+                                    <span th:if="${userItem.person != null}" th:text="${userItem.person.name}"></span>
+                                    <span th:if="${userItem.person == null}" class="text-muted">Não vinculado</span>
+                                </td>
+                                <td>
+                                    <span th:each="role : ${userItem.roles}" class="badge bg-secondary me-1" th:text="${role.name}"></span>
+                                </td>
+                                <td>
+                                    <a th:href="@{/users/edit/{id}(id=${userItem.id})}" class="btn btn-sm btn-warning">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form th:action="@{/users/{id}/delete(id=${userItem.id})}" method="post" class="d-inline"
+                                          onsubmit="return confirm('Tem certeza que deseja excluir este usuário?')">
+                                        <button type="submit" class="btn btn-sm btn-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(users)}">
+                                <td colspan="5" class="text-center text-muted">Nenhum usuário encontrado.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</content>
+
+</html>

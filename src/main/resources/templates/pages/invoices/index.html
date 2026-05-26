@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Notas Fiscais', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Notas Fiscais</title>
+</head>
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Notas Fiscais</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Nova Nota
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="invoicesTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>N°</th>
+                                <th>Fornecedor</th>
+                                <th>Itens</th>
+                                <th>Valor Total</th>
+                                <th>Data</th>
+                                <th>Criado em</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="invoiceModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Nova Nota</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="invoiceForm">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label for="number" class="form-label">N° NF *</label>
+                                <input type="text" id="number" name="number" class="form-control" required>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="supplierId" class="form-label">Fornecedor *</label>
+                                <select id="supplierId" class="form-select" required></select>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="date" class="form-label">Data *</label>
+                                <input type="date" id="date" class="form-control" required>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="form-label mb-0">Itens da nota *</div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addItemRow()">
+                                    <i class="bi bi-plus"></i> Adicionar item
+                                </button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-bordered" id="itemsTable">
+                                    <thead class="table-secondary">
+                                        <tr>
+                                            <th>Material</th>
+                                            <th>Quantidade</th>
+                                            <th>Valor unitário</th>
+                                            <th>Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="totalAmount" class="form-label">Valor total</label>
+                                <input type="text" id="totalAmount" class="form-control" readonly value="0.00">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveInvoice()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/assets/vendors/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        let invoices = [];
+        let suppliers = [];
+        let materials = [];
+        let editingId = null;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        async function loadInvoices() {
+            const res = await fetch('/api/notas');
+            invoices = await res.json();
+            renderTable();
+        }
+
+        async function loadSuppliers() {
+            const res = await fetch('/api/fornecedores');
+            suppliers = await res.json();
+
+            el('supplierId').innerHTML =
+                '<option value="">Selecione...</option>' +
+                suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        }
+
+        async function loadMaterials() {
+            const res = await fetch('/api/campaign-materials');
+            materials = await res.json();
+        }
+
+        function renderTable() {
+            const tbody = document.querySelector('#invoicesTable tbody');
+
+            tbody.innerHTML = invoices.map(inv => `
+                <tr>
+                    <td>${inv.id}</td>
+                    <td>${inv.number}</td>
+                    <td>${inv.supplier?.name || ''}</td>
+                    <td>${inv.items?.map(item => `${item.campaignMaterial?.name || ''} x ${item.quantity}`).join(', ') || ''}</td>
+                    <td>R$ ${parseFloat(inv.amount || 0).toFixed(2)}</td>
+                    <td>${inv.date ? new Date(inv.date).toLocaleDateString('pt-BR') : ''}</td>
+                    <td>${inv.createdAt ? new Date(inv.createdAt).toLocaleString('pt-BR') : ''}</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning" onclick="editInvoice(${inv.id})">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteInvoice(${inv.id})">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openCreateModal() {
+            clearAllValidation();
+            editingId = null;
+            el('modalTitle').textContent = 'Nova Nota';
+            el('invoiceForm').reset();
+            renderItems([]);
+            updateTotal();
+            new bootstrap.Modal(el('invoiceModal')).show();
+        }
+
+        function editInvoice(id) {
+            clearAllValidation();
+            const inv = invoices.find(i => i.id === id);
+            if (!inv) return;
+
+            editingId = id;
+            el('modalTitle').textContent = 'Editar Nota';
+            el('number').value = inv.number || '';
+            el('supplierId').value = inv.supplier?.id || '';
+            el('date').value = inv.date || '';
+            renderItems(inv.items || []);
+            updateTotal();
+            new bootstrap.Modal(el('invoiceModal')).show();
+        }
+
+        function renderItems(items = []) {
+            const tbody = document.querySelector('#itemsTable tbody');
+            tbody.innerHTML = items.map(item => itemRow(item)).join('');
+        }
+
+        function itemRow(item = {}) {
+            return `
+                <tr>
+                    <td>
+                        <select class="form-select item-material" onchange="updateTotal()" required>
+                            <option value="">Selecione...</option>
+                            ${materials.map(m => `<option value="${m.id}" ${item.campaignMaterial?.id === m.id ? 'selected' : ''}>${m.name}</option>`).join('')}
+                        </select>
+                        <div class="invalid-feedback">Campo obrigatório</div>
+                    </td>
+                    <td>
+                        <input type="number" min="1" class="form-control item-quantity" value="${item.quantity || ''}" oninput="updateTotal()" required>
+                        <div class="invalid-feedback">Campo obrigatório</div>
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" class="form-control item-unit-price" value="${item.unitPrice || ''}" oninput="updateTotal()" required>
+                        <div class="invalid-feedback">Campo obrigatório</div>
+                    </td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="removeItemRow(this)">Remover</button>
+                    </td>
+                </tr>
+            `;
+        }
+
+        function addItemRow() {
+            const tbody = document.querySelector('#itemsTable tbody');
+            tbody.insertAdjacentHTML('beforeend', itemRow({}));
+        }
+
+        function removeItemRow(button) {
+            button.closest('tr').remove();
+            updateTotal();
+        }
+
+        function getInvoiceItemsFromTable() {
+            const rows = [...document.querySelectorAll('#itemsTable tbody tr')];
+            return rows.map(row => {
+                const materialId = parseInt(row.querySelector('.item-material').value);
+                return {
+                    campaignMaterial: { id: materialId },
+                    quantity: parseInt(row.querySelector('.item-quantity').value),
+                    unitPrice: parseFloat(row.querySelector('.item-unit-price').value)
+                };
+            }).filter(item => item.campaignMaterial.id && item.quantity > 0 && !Number.isNaN(item.unitPrice));
+        }
+
+        function updateTotal() {
+            const total = getInvoiceItemsFromTable().reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+            el('totalAmount').value = total.toFixed(2);
+        }
+
+        async function saveInvoice() {
+            clearAllValidation();
+            const numberField = el('number');
+            const supplierIdField = el('supplierId');
+            const dateField = el('date');
+            const totalAmountField = el('totalAmount');
+            const itemsField = document.querySelector('#itemsTable tbody');
+
+            const invoice = {
+                number: numberField.value.trim(),
+                supplier: { id: parseInt(supplierIdField.value) },
+                date: dateField.value,
+                amount: parseFloat(totalAmountField.value),
+                items: getInvoiceItemsFromTable()
+            };
+
+            let hasError = false;
+            if (!invoice.number) {
+                validateField(numberField, 'Campo obrigatório');
+                hasError = true;
+            }
+            if (!invoice.supplier.id) {
+                validateField(supplierIdField, 'Campo obrigatório');
+                hasError = true;
+            }
+            if (!invoice.date) {
+                validateField(dateField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!invoice.amount) {
+                validateField(totalAmountField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!invoice.items) {
+                validateField(itemsField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+                hasError = true;
+            }
+            
+
+            const invalidItem = invoice.items.find(item => !item.campaignMaterial.id || !item.quantity || !item.unitPrice);
+            if (invalidItem) {
+                showWarningAlert('Preencha corretamente todos os itens.');
+                return;
+            }
+
+            if (editingId) invoice.id = editingId;
+            const method = editingId ? 'PUT' : 'POST';
+            const url = editingId ? `/api/notas/${editingId}` : '/api/notas';
+
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(invoice)
+            });
+
+            if (res.ok) {
+                bootstrap.Modal.getInstance(el('invoiceModal')).hide();
+                loadInvoices();
+            } else {
+                showErrorAlert('Erro ao salvar');
+            }
+        }
+
+        async function deleteInvoice(id) {
+            const result = await Swal.fire({
+                title: 'Excluir nota?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                // loading
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                const response = await fetch(`/api/notas/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) throw new Error("Não foi possível excluir a nota.");
+
+                await loadInvoices();
+
+                Swal.fire({
+                    title: 'Excluído!',
+                    text: 'Nota removida com sucesso.',
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+
+            } catch (error) {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error,
+                    icon: 'error'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await Promise.all([loadSuppliers(), loadMaterials()]);
+            renderItems([]);
+            loadInvoices();
+        });
+    </script>
+</content>
+
+</html>

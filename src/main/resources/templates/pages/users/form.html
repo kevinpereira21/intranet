@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Usuários', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h3 mb-0" th:text="${user.id == null ? 'Novo Usuário' : 'Editar Usuário'}">Novo Usuário</h1>
+                <p class="text-muted mb-0">Defina o acesso, a pessoa vinculada e os perfis de permissão.</p>
+            </div>
+            <a href="/users" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Voltar
+            </a>
+        </div>
+
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form id="userForm" th:action="${user.id == null ? '/users' : '/users/' + user.id}" th:object="${user}" method="post">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="username" class="form-label">Nome de acesso *</label>
+                            <input type="text" id="username" th:field="*{username}" class="form-control" required
+                                   autocomplete="username" placeholder="Ex.: coordenador.sp">
+                            <div class="form-text">Esse será o login usado para entrar no sistema.</div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label for="password" class="form-label" th:text="${user.id == null ? 'Senha *' : 'Nova senha'}">Senha *</label>
+                            <input type="password" id="password" name="password" class="form-control"
+                                   th:required="${user.id == null}" autocomplete="new-password"
+                                   th:placeholder="${user.id == null ? 'Senha inicial' : 'Manter senha atual'}">
+                            <div class="invalid-feedback">As senhas devem corresponder.</div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label for="passwordConfirmation" class="form-label">Confirmar senha</label>
+                            <input type="password" id="passwordConfirmation" name="passwordConfirmation" class="form-control"
+                                   th:required="${user.id == null}" autocomplete="new-password"
+                                   th:placeholder="${user.id == null ? 'Repita a senha' : 'Repita a nova senha'}">
+                            <div class="invalid-feedback">As senhas devem corresponder.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="personId" class="form-label">Pessoa vinculada</label>
+                            <div class="input-group">
+                                <select id="personId" name="personId" class="form-select">
+                                    <option value="">Sem vínculo</option>
+                                    <option th:each="personOption : ${persons}"
+                                            th:value="${personOption.id}"
+                                            th:selected="${user.person != null and user.person.id == personOption.id}"
+                                            th:text="${personOption.name + ' - ' + personOption.email}">
+                                        Pessoa
+                                    </option>
+                                </select>
+                                <button type="button" class="btn btn-outline-primary" onclick="openPersonModal()">
+                                    <i class="bi bi-plus-circle"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="roleIds" class="form-label">Perfis</label>
+                            <select id="roleIds" name="roleIds" class="form-select" multiple size="4">
+                                <option th:each="role : ${roles}"
+                                        th:value="${role.id}"
+                                        th:selected="${user.roles != null and user.roles.![id].contains(role.id)}"
+                                        th:text="${role.name}">
+                                    Perfil
+                                </option>
+                            </select>
+                            <div class="form-text">Use Ctrl para selecionar mais de um perfil.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="/users" class="btn btn-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Salvar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="personModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nova pessoa</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="personForm">
+                        <div class="mb-3">
+                            <label for="personType" class="form-label">Tipo *</label>
+                            <select id="personType" class="form-select" required onchange="togglePersonTypeFields()">
+                                <option value="PERSON">Outros</option>
+                                <option value="CONTACT">Contato</option>
+                                <option value="DRIVER">Motorista</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="personName" class="form-label">Nome *</label>
+                            <input type="text" id="personName" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="personCpf" class="form-label">CPF *</label>
+                            <input type="text" id="personCpf" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="personEmail" class="form-label">Email</label>
+                            <input type="email" id="personEmail" class="form-control">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="personPhone" class="form-label">Telefone</label>
+                            <input type="text" id="personPhone" class="form-control">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="personPoliticalParty" class="form-label">Partido político</label>
+                            <select id="personPoliticalParty" class="form-select">
+                                <option value="">Selecione...</option>
+                            </select>
+                        </div>
+
+                        <div id="contactFields" class="d-none">
+                            <div class="mb-3">
+                                <label for="personAddress" class="form-label">Endereço</label>
+                                <input type="text" id="personAddress" class="form-control">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="personCity" class="form-label">Cidade *</label>
+                                <select id="personCity" class="form-select">
+                                    <option value="">Selecione...</option>
+                                </select>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+                        </div>
+
+                        <div id="driverFields" class="d-none">
+                            <div class="mb-3">
+                                <label for="personDriverLicense" class="form-label">CNH *</label>
+                                <input type="text" id="personDriverLicense" class="form-control">
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="personDriverLicenseCategory" class="form-label">Categoria CNH *</label>
+                                <select id="personDriverLicenseCategory" class="form-select">
+                                    <option value="">Selecione...</option>
+                                    <option value="A">A</option>
+                                    <option value="B">B</option>
+                                    <option value="C">C</option>
+                                    <option value="D">D</option>
+                                    <option value="E">E</option>
+                                </select>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="savePerson()">
+                        <i class="bi bi-check-circle"></i> Salvar pessoa
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const el = id => document.getElementById(id);
+
+        function clearValidation(scope = document) {
+            scope.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function invalidate(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        function getValue(id) {
+            return el(id).value.trim();
+        }
+
+        function validatePasswords() {
+            const password = el('password');
+            const confirmation = el('passwordConfirmation');
+
+            password.classList.remove('is-invalid');
+            confirmation.classList.remove('is-invalid');
+
+            if (!password.value && !confirmation.value) {
+                return true;
+            }
+
+            if (password.value !== confirmation.value) {
+                invalidate(password, 'As senhas devem corresponder.');
+                invalidate(confirmation, 'As senhas devem corresponder.');
+                showWarningAlert('As senhas informadas não correspondem.');
+                return false;
+            }
+
+            return true;
+        }
+
+        function openPersonModal() {
+            el('personForm').reset();
+            clearValidation(el('personForm'));
+            togglePersonTypeFields();
+            new bootstrap.Modal(el('personModal')).show();
+        }
+
+        function togglePersonTypeFields() {
+            const type = el('personType').value;
+            el('contactFields').classList.toggle('d-none', type !== 'CONTACT');
+            el('driverFields').classList.toggle('d-none', type !== 'DRIVER');
+            clearValidation(el('personForm'));
+        }
+
+        async function loadPersonSupportData() {
+            await Promise.all([loadCities(), loadPoliticalParties()]);
+        }
+
+        /*async function loadCities() {
+            try {
+                const response = await fetch('/api/cities');
+                const cities = await response.json();
+                const select = el('personCity');
+
+                select.innerHTML = '<option value="">Selecione...</option>';
+                cities.forEach(city => select.add(new Option(city.name, city.id)));
+            } catch {
+                showErrorAlert('Erro ao carregar cidades');
+            }
+        }*/
+
+        async function loadPoliticalParties() {
+            try {
+                const response = await fetch('/api/political-parties');
+                const parties = await response.json();
+                const select = el('personPoliticalParty');
+
+                select.innerHTML = '<option value="">Selecione...</option>';
+                parties.forEach(party => select.add(new Option(party.name, party.id)));
+            } catch {
+                showErrorAlert('Erro ao carregar partidos');
+            }
+        }
+
+        function buildPersonPayload() {
+            const politicalPartyId = getValue('personPoliticalParty');
+            const payload = {
+                name: getValue('personName'),
+                cpf: getValue('personCpf'),
+                email: getValue('personEmail'),
+                phone: getValue('personPhone'),
+                politicalParty: politicalPartyId ? { id: parseInt(politicalPartyId) } : null
+            };
+
+            if (el('personType').value === 'CONTACT') {
+                payload.address = getValue('personAddress');
+                payload.city = getValue('personCity') ? { id: parseInt(getValue('personCity')) } : null;
+            }
+
+            if (el('personType').value === 'DRIVER') {
+                payload.driverLicense = getValue('personDriverLicense');
+                payload.driverLicenseCategory = getValue('personDriverLicenseCategory');
+            }
+
+            return payload;
+        }
+
+        function validatePersonPayload(person) {
+            let hasError = false;
+            const type = el('personType').value;
+
+            clearValidation(el('personForm'));
+
+            if (!person.name) {
+                invalidate(el('personName'), 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!person.cpf) {
+                invalidate(el('personCpf'), 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (type === 'CONTACT' && !person.city) {
+                invalidate(el('personCity'), 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (type === 'DRIVER' && !person.driverLicense) {
+                invalidate(el('personDriverLicense'), 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (type === 'DRIVER' && !person.driverLicenseCategory) {
+                invalidate(el('personDriverLicenseCategory'), 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showWarningAlert('Preencha os campos obrigatórios da pessoa.');
+            }
+
+            return !hasError;
+        }
+
+        function personEndpoint() {
+            const endpoints = {
+                CONTACT: '/api/contacts',
+                DRIVER: '/api/drivers',
+                PERSON: '/api/persons'
+            };
+
+            return endpoints[el('personType').value];
+        }
+
+        async function savePerson() {
+            const person = buildPersonPayload();
+
+            if (!validatePersonPayload(person)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(personEndpoint(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(person)
+                });
+
+                if (!response.ok) {
+                    const error = await response.text();
+                    throw new Error(error || 'Erro ao salvar pessoa');
+                }
+
+                const savedPerson = await response.json();
+                const label = `${savedPerson.name || 'Pessoa'} - ${savedPerson.email || ''}`.trim();
+                const option = new Option(label, savedPerson.id, true, true);
+
+                el('personId').add(option);
+                el('personId').value = savedPerson.id;
+                bootstrap.Modal.getInstance(el('personModal')).hide();
+                showSuccessAlert('Pessoa criada e vinculada ao usuário.');
+            } catch (error) {
+                showErrorAlert(error.message || 'Erro ao salvar pessoa');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            el('userForm').addEventListener('submit', event => {
+                if (!validatePasswords()) {
+                    event.preventDefault();
+                }
+            });
+
+            loadPersonSupportData();
+        });
+    </script>
+    <script src="/assets/js/masks.js"></script>
+</content>
+
+</html>

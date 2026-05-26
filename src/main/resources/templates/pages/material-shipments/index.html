@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Envios de Material', ${user}, ${person})}"
+    xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Envios de Material</title>
+</head>
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Envios de Material</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Novo Envio
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="shipmentsTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Cidade</th>
+                                <th>Itens</th>
+                                <th>Data de Envio</th>
+                                <th>Motorista</th>
+                                <th>Veículo</th>
+                                <th>Placa</th>
+                                <th>Contato</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="shipmentModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Novo Envio</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="shipmentForm">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="cityId" class="form-label">Cidade destino *</label>
+                                <select id="cityId" class="form-select" required></select>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="shipmentDate" class="form-label">Data de envio *</label>
+                                <input type="date" id="shipmentDate" class="form-control" required>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="driverId" class="form-label">Motorista *</label>
+                                <select id="driverId" class="form-select" required></select>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="vehicleModel" class="form-label">Modelo do veículo *</label>
+                                <input type="text" id="vehicleModel" class="form-control" required>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="plate" class="form-label">Placa *</label>
+                                <input type="text" id="plate" class="form-control" required>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="contactId" class="form-label">Contato na cidade *</label>
+                                <select id="contactId" class="form-select" required></select>
+                                <div class="invalid-feedback">Campo obrigatório</div>
+                            </div>
+                        </div>
+
+                        <hr>
+                        <h5>Itens do Envio</h5>
+                        <button type="button" class="btn btn-secondary mb-3" onclick="addItemRow()">
+                            <i class="bi bi-plus"></i> Adicionar Item
+                        </button>
+                        <div id="itemsError" class="text-danger mb-2" style="display:none"></div>
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="itemsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Material *</th>
+                                        <th>Quantidade *</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="itemsTableBody">
+                                    <!-- Items will be added here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveShipment()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div aria-live="polite" aria-atomic="true" class="position-relative">
+        <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 11000;">
+            <div id="formErrorToast" class="toast align-items-center text-bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">Completar campos obrigatórios</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let shipments = [];
+        let cities = [];
+        let materials = [];
+        let drivers = [];
+        let contacts = [];
+        let editingId = null;
+        let editingStatus = null;
+        let formErrorToast = null;
+
+        const el = id => document.getElementById(id);
+
+        function showItemsError(message) {
+            const errorEl = el('itemsError');
+            errorEl.textContent = message;
+            errorEl.style.display = 'block';
+        }
+
+        function clearItemsError() {
+            const errorEl = el('itemsError');
+            errorEl.textContent = '';
+            errorEl.style.display = 'none';
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.closest('.form-group, .col-md-6, .col-md-3, td')?.querySelector('.invalid-feedback');
+            if (feedback) {
+                feedback.textContent = message;
+            }
+        }
+
+        function clearFieldValidation(field) {
+            field.classList.remove('is-invalid');
+        }
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function showFormErrorToast(message) {
+            if (!formErrorToast) return;
+            el('formErrorToast').querySelector('.toast-body').textContent = message;
+            formErrorToast.show();
+        }
+
+        function getAvailableQuantity(materialId, originalQuantity = 0) {
+            const material = materials.find(item => String(item.id) === String(materialId));
+            if (!material) {
+                return 0;
+            }
+            const stock = Number(material.quantity) || 0;
+            if (editingId && originalQuantity > 0) {
+                return stock + originalQuantity;
+            }
+            return stock;
+        }
+
+        function getMaterialOptions(selectedMaterialId = '', originalQuantity = 0) {
+            return materials
+                .filter(material => {
+                    const stock = Number(material.quantity) || 0;
+                    return stock > 0 || String(material.id) === String(selectedMaterialId);
+                })
+                .map(material => {
+                    const stock = Number(material.quantity) || 0;
+                    const selected = String(material.id) === String(selectedMaterialId) ? 'selected' : '';
+                    return `<option value="${material.id}" ${selected}>${material.name} (${stock} em estoque)</option>`;
+                })
+                .join('');
+        }
+
+        function updateRowQuantityLimits(row, originalQuantity = 0) {
+            const select = row.querySelector('.material-select');
+            const quantityInput = row.querySelector('.quantity-input');
+            const availableTextEl = row.querySelector('.available-text');
+            const selectedMaterialId = select.value;
+            if (!selectedMaterialId) {
+                quantityInput.removeAttribute('max');
+                availableTextEl.textContent = '';
+                return;
+            }
+
+            const max = getAvailableQuantity(selectedMaterialId, originalQuantity);
+            quantityInput.max = max;
+            if (quantityInput.value) {
+                const currentValue = Number(quantityInput.value);
+                if (currentValue > max) {
+                    quantityInput.value = max;
+                }
+            }
+            availableTextEl.textContent = `Disponível: ${max} ${max === 1 ? 'unidade' : 'unidades'}`;
+        }
+
+        async function loadShipments() {
+            const res = await fetch('/api/material-shipments');
+            shipments = await res.json();
+            renderTable();
+        }
+
+        async function loadCities() {
+            const res = await fetch('/api/cities');
+            cities = await res.json();
+            el('cityId').innerHTML = '<option value="">Selecione...</option>' +
+                cities.map(city => `<option value="${city.id}">${city.name} - ${city.state}</option>`).join('');
+        }
+
+        async function loadMaterials() {
+            const res = await fetch('/api/campaign-materials');
+            materials = await res.json();
+        }
+
+        async function loadDrivers() {
+            const res = await fetch('/api/drivers');
+            drivers = await res.json();
+            el('driverId').innerHTML = '<option value="">Selecione...</option>' +
+                drivers.map(driver => `<option value="${driver.id}">${driver.name}</option>`).join('');
+        }
+
+        async function loadContacts() {
+            const res = await fetch('/api/contacts');
+            contacts = await res.json();
+            el('contactId').innerHTML = '<option value="">Selecione...</option>' +
+                contacts.map(contact => `<option value="${contact.id}">${contact.name}</option>`).join('');
+        }
+
+        function formatShipmentStatus(status) {
+            return {
+                WAITING_SHIPMENT: 'Aguardando envio',
+                IN_TRANSIT: 'Em trânsito',
+                WAITING_CONTACT: 'Aguardando contato',
+                DELIVERED: 'Entregue'
+            }[status] || status || '';
+        }
+
+        function renderTable() {
+            const tbody = document.querySelector('#shipmentsTable tbody');
+            tbody.innerHTML = shipments.map(shipment => {
+                const itemsText = (shipment.items || []).map(item => `${item.campaignMaterial?.name || ''} (${item.quantity})`).join(', ');
+                return `
+                <tr>
+                    <td>${shipment.id}</td>
+                    <td>${shipment.destinationCity?.name || ''}</td>
+                    <td>${itemsText}</td>
+                    <td>${shipment.shippingDate ? new Date(shipment.shippingDate).toLocaleDateString('pt-BR') : ''}</td>
+                    <td>${shipment.driver?.name || ''}</td>
+                    <td>${shipment.vehicleModel || ''}</td>
+                    <td>${shipment.licensePlate || ''}</td>
+                    <td>${shipment.contactInCity?.name || ''}</td>
+                    <td>${formatShipmentStatus(shipment.status)}</td>
+                    <td>
+                        <button class="btn btn-sm btn-warning" onclick="editShipment(${shipment.id})">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteShipment(${shipment.id})">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function openCreateModal() {
+            editingId = null;
+            editingStatus = 'WAITING_SHIPMENT';
+            el('modalTitle').textContent = 'Novo Envio';
+            el('shipmentForm').reset();
+            el('itemsTableBody').innerHTML = '';
+            clearItemsError();
+            clearAllValidation();
+            if (formErrorToast) {
+                formErrorToast.hide();
+            }
+            addItemRow(); // Add one empty row
+            new bootstrap.Modal(el('shipmentModal')).show();
+        }
+
+        function editShipment(id) {
+            clearItemsError();
+            clearAllValidation();
+            if (formErrorToast) {
+                formErrorToast.hide();
+            }
+            const shipment = shipments.find(item => item.id === id);
+            if (!shipment) return;
+
+            editingId = id;
+            editingStatus = shipment.status || 'WAITING_SHIPMENT';
+            el('modalTitle').textContent = 'Editar Envio';
+            el('cityId').value = shipment.destinationCity?.id || '';
+            el('shipmentDate').value = shipment.shippingDate || '';
+            el('driverId').value = shipment.driver?.id || '';
+            el('vehicleModel').value = shipment.vehicleModel || '';
+            el('plate').value = shipment.licensePlate || '';
+            el('contactId').value = shipment.contactInCity?.id || '';
+
+            // Populate items
+            el('itemsTableBody').innerHTML = '';
+            (shipment.items || []).forEach(item => addItemRow(item.campaignMaterial?.id, item.quantity));
+
+            new bootstrap.Modal(el('shipmentModal')).show();
+        }
+
+        async function saveShipment() {
+            clearItemsError();
+            clearAllValidation();
+            const items = [];
+            const rows = el('itemsTableBody').querySelectorAll('tr');
+            let errorMessage = null;
+            let valid = true;
+
+            const fieldMappings = [
+                { field: el('cityId'), message: 'Campo obrigatório' },
+                { field: el('shipmentDate'), message: 'Campo obrigatório' },
+                { field: el('driverId'), message: 'Campo obrigatório' },
+                { field: el('vehicleModel'), message: 'Campo obrigatório' },
+                { field: el('plate'), message: 'Campo obrigatório' },
+                { field: el('contactId'), message: 'Campo obrigatório' }
+            ];
+
+            fieldMappings.forEach(item => {
+                if (!item.field.value || (item.field.type === 'text' && !item.field.value.trim())) {
+                    validateField(item.field, item.message);
+                    valid = false;
+                }
+            });
+
+            rows.forEach(row => {
+                const materialSelect = row.querySelector('.material-select');
+                const quantityInput = row.querySelector('.quantity-input');
+                const materialId = materialSelect.value;
+                const quantityValue = quantityInput.value;
+                const originalQuantity = Number(row.dataset.originalQuantity || 0);
+
+                clearFieldValidation(materialSelect);
+                clearFieldValidation(quantityInput);
+
+                if (!materialId) {
+                    validateField(materialSelect, 'Selecione um material');
+                    valid = false;
+                    return;
+                }
+
+                const quantity = Number(quantityValue);
+                if (!quantity || quantity < 1) {
+                    validateField(quantityInput, 'Informe quantidade válida');
+                    valid = false;
+                    return;
+                }
+
+                const max = getAvailableQuantity(materialId, originalQuantity);
+                if (quantity > max) {
+                    errorMessage = `Quantidade solicitada para o material excede o disponível (${max}).`;
+                    validateField(quantityInput, errorMessage);
+                    valid = false;
+                    return;
+                }
+
+                items.push({
+                    campaignMaterial: { id: parseInt(materialId) },
+                    quantity: quantity
+                });
+            });
+
+            if (!valid) {
+                showFormErrorToast('Completar campos obrigatórios');
+                return;
+            }
+
+            if (items.length === 0) {
+                showItemsError('Adicione pelo menos um item ao envio.');
+                showFormErrorToast('Completar campos obrigatórios');
+                return;
+            }
+
+            const shipment = {
+                destinationCity: { id: parseInt(el('cityId').value) },
+                items: items,
+                shippingDate: el('shipmentDate').value,
+                status: editingStatus,
+                driver: { id: parseInt(el('driverId').value) },
+                vehicleModel: el('vehicleModel').value.trim(),
+                licensePlate: el('plate').value.trim(),
+                contactInCity: { id: parseInt(el('contactId').value) }
+            };
+
+            if (!shipment.destinationCity.id || items.length === 0 || !shipment.shippingDate || !shipment.status || !shipment.driver.id || !shipment.vehicleModel || !shipment.licensePlate || !shipment.contactInCity.id) {
+                showItemsError('Preencha todos os campos obrigatórios e adicione pelo menos um item.');
+                return;
+            }
+
+            const method = editingId ? 'PUT' : 'POST';
+            const url = editingId ? `/api/material-shipments/${editingId}` : '/api/material-shipments';
+
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(shipment)
+            });
+
+            if (res.ok) {
+                bootstrap.Modal.getInstance(el('shipmentModal')).hide();
+                await loadShipments();
+            } else {
+                let message = 'Erro ao salvar envio de material';
+                try {
+                    const json = await res.json();
+                    if (json && json.error) {
+                        message = json.error;
+                    }
+                } catch (e) {
+                    const text = await res.text();
+                    if (text) {
+                        message = text;
+                    }
+                }
+                showItemsError(message);
+            }
+        }
+
+        async function deleteShipment(id) {
+            const { isConfirmed } = await Swal.fire({
+                title: 'Excluir envio de material?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!isConfirmed) return;
+
+            try {
+                // loading
+                Swal.fire({
+                    title: 'Excluindo...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                const response = await fetch(`/api/material-shipments/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) throw new Error("Não foi possível excluir o envio.");
+
+                await loadShipments();
+
+                Swal.fire({
+                    title: 'Excluído!',
+                    text: 'Envio removido com sucesso.',
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+
+            } catch {
+                Swal.fire({
+                    title: 'Erro',
+                    text: error.message || 'Erro ao excluir o envio.',
+                    icon: 'error'
+                });
+            }
+        }
+
+        function addItemRow(materialId = '', quantity = '') {
+            const tbody = el('itemsTableBody');
+            const originalQuantity = Number(quantity) || 0;
+            const maxAttr = materialId ? `max="${getAvailableQuantity(materialId, originalQuantity)}"` : '';
+            const row = document.createElement('tr');
+            row.dataset.originalQuantity = originalQuantity;
+            row.innerHTML = `
+                <td>
+                    <select class="form-select material-select" required>
+                        <option value="">Selecione...</option>
+                        ${getMaterialOptions(materialId, originalQuantity)}
+                    </select>
+                    <div class="invalid-feedback">Selecione um material</div>
+                </td>
+                <td>
+                    <input type="number" class="form-control quantity-input" min="1" ${maxAttr} value="${quantity}" required>
+                    <div class="invalid-feedback">Informe quantidade válida</div>
+                    <div class="form-text available-text"></div>
+                </td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="removeItemRow(this)">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            `;
+
+            const select = row.querySelector('.material-select');
+            const quantityInput = row.querySelector('.quantity-input');
+
+            select.addEventListener('change', () => updateRowQuantityLimits(row, originalQuantity));
+            quantityInput.addEventListener('input', () => {
+                const max = Number(quantityInput.max) || 0;
+                if (quantityInput.value && Number(quantityInput.value) > max) {
+                    quantityInput.value = max;
+                }
+            });
+
+            tbody.appendChild(row);
+            updateRowQuantityLimits(row, originalQuantity);
+        }
+
+        function removeItemRow(button) {
+            const row = button.closest('tr');
+            row.remove();
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await Promise.all([loadCities(), loadMaterials(), loadDrivers(), loadContacts()]);
+            formErrorToast = new bootstrap.Toast(el('formErrorToast'));
+            loadShipments();
+        });
+    </script>
+</content>
+
+</html>

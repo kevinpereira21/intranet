@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-br"
+      th:replace="~{layout/dashboard :: layout(~{:: content}, 'Relatórios', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+
+    <div class="container-fluid p-4">
+
+        <!-- Header -->
+        <div class="mb-4">
+            <h1 class="h3 fw-bold mb-1">
+                Relatórios Externos
+            </h1>
+
+            <p class="text-muted mb-0">
+                Visualize relatórios integrados em tempo real.
+            </p>
+        </div>
+
+        <!-- Relatórios -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body">
+
+                <div id="reportLinksContainer"
+                     class="d-flex flex-wrap gap-3">
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Viewer -->
+        <div class="card shadow border-0 overflow-hidden">
+
+            <div class="card-header border-0 py-3 px-4 d-flex justify-content-between align-items-center">
+
+                <div>
+                    <h4 id="reportTitle" class="mb-0 fw-semibold">
+                        Selecione um relatório
+                    </h4>
+
+                    <small class="text-muted">
+                        O relatório será exibido abaixo
+                    </small>
+                </div>
+
+                <a id="openExternalBtn"
+                   href="#"
+                   target="_blank"
+                   class="btn btn-outline-primary d-none">
+
+                    <i class="bi bi-box-arrow-up-right"></i>
+                    Abrir em nova aba
+                </a>
+
+            </div>
+
+            <div class="card-body p-3">
+
+                <div class="ratio ratio-21x9 rounded overflow-hidden shadow-sm">
+
+                    <iframe id="reportFrame"
+                            title="Relatório"
+                            src=""
+                            frameborder="0"
+                            allowfullscreen="true"
+                            class="bg-white">
+                    </iframe>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+        let reportLinks = [];
+
+        const el = id => document.getElementById(id);
+
+        async function loadReportLinks() {
+
+            try {
+
+                const response = await fetch('/api/reportlinks');
+
+                if (!response.ok) {
+                    throw new Error('Erro ao buscar relatórios');
+                }
+
+                reportLinks = await response.json();
+
+                renderReportButtons();
+
+                const firstActive = reportLinks.find(r => r.active);
+
+                if (firstActive) {
+                    openReport(firstActive.id);
+                }
+
+            } catch (error) {
+
+                console.error(error);
+
+                showErrorAlert('Erro ao carregar relatórios');
+            }
+        }
+
+        function renderReportButtons() {
+
+            const container = el('reportLinksContainer');
+
+            container.innerHTML = '';
+
+            const activeReports = reportLinks.filter(r => r.active);
+
+            if (activeReports.length === 0) {
+
+                container.innerHTML = `
+                    <div class="text-muted">
+                        Nenhum relatório disponível.
+                    </div>
+                `;
+
+                return;
+            }
+
+            activeReports.forEach(report => {
+
+                const button = document.createElement('button');
+
+                button.className = `
+                    btn
+                    btn-primary
+                    border
+                    shadow-sm
+                    px-4
+                    py-3
+                    text-start
+                    report-btn
+                `;
+
+                button.style.minWidth = '240px';
+
+                button.innerHTML = `
+                    <div class="d-flex align-items-center gap-3">
+
+                        <div class="bg-primary bg-opacity-10 rounded p-3">
+                            <i class="bi bi-bar-chart-fill text-primary"></i>
+                        </div>
+
+                        <div>
+                            <div class="fw-semibold">
+                                ${report.title}
+                            </div>
+
+                            <small class="text-muted">
+                                Clique para visualizar
+                            </small>
+                        </div>
+
+                    </div>
+                `;
+
+                button.onclick = () => openReport(report.id, button);
+
+                container.appendChild(button);
+
+            });
+        }
+
+        function openReport(id, button = null) {
+
+            const report = reportLinks.find(r => r.id === id);
+
+            if (!report) return;
+
+            document.querySelectorAll('.report-btn').forEach(btn => {
+
+                btn.classList.remove('btn-primary', 'text-white');
+
+                btn.classList.add('btn');
+            });
+
+            if (button) {
+
+                button.classList.remove('btn');
+
+                button.classList.add('btn-primary', 'text-white');
+            }
+
+            el('reportTitle').textContent = report.title;
+
+            el('reportFrame').src = report.url;
+
+            el('openExternalBtn').href = report.url;
+
+            el('openExternalBtn').classList.remove('d-none');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+
+            loadReportLinks();
+
+        });
+    </script>
+
+</content>
+
+</html>

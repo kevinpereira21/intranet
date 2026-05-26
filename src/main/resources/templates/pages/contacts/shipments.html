@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Visão do Contato', ${user}, ${person})}" xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
+            <div>
+                <h1 class="h3 mb-1">Visão do Contato</h1>
+                <p class="text-muted mb-0">Confirme as entregas recebidas e acompanhe os envios destinados ao seu contato.</p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <button class="btn btn-outline-primary btn-sm" onclick="filterStatus('ALL')">Todos</button>
+                <button class="btn btn-outline-secondary btn-sm" onclick="filterStatus('WAITING_SHIPMENT')">Aguardando envio</button>
+                <button class="btn btn-outline-warning btn-sm" onclick="filterStatus('IN_TRANSIT')">Em trânsito</button>
+                <button class="btn btn-outline-info btn-sm" onclick="filterStatus('WAITING_CONTACT')">Aguardando contato</button>
+                <button class="btn btn-outline-success btn-sm" onclick="filterStatus('DELIVERED')">Entregue</button>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6 col-xl-4">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input id="searchInput" type="search" class="form-control" placeholder="Buscar por cidade, contato ou material" oninput="renderCards()">
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-4">
+                <select id="contactFilter" class="form-select" onchange="renderCards()">
+                    <option value="">Todos os contatos</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4" id="shipmentsCards"></div>
+
+        <div id="emptyState" class="text-center text-muted my-5 d-none">
+            <i class="bi bi-truck fs-1 mb-3"></i>
+            <p class="mb-0">Nenhum envio encontrado para o filtro selecionado.</p>
+        </div>
+    </div>
+
+    <div class="print-overlay" id="printOverlay" onclick="closePrintModal()">
+      <div class="print-box" onclick="event.stopPropagation()">
+        <div class="print-toolbar d-flex justify-content-between align-items-center mb-4">
+          <h3><i class="bi bi-file-earmark-text" style="color:var(--bs-primary);margin-right:8px;"></i>Comprovante de Envio</h3>
+          <div class="print-toolbar-actions d-flex gap-2">
+            <button class="btn btn-secondary btn-sm" onclick="clearSignature()"><i class="bi bi-eraser"></i> Limpar assinatura</button>
+            <button class="btn btn-primary btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+            <button class="btn btn-danger btn-sm btn-icon" onclick="closePrintModal()"><i class="bi bi-x"></i></button>
+          </div>
+        </div>
+        <div class="print-doc" id="printDoc">
+          <div class="print-doc-header d-flex justify-content-between align-items-start mb-4">
+            <div>
+              <div class="print-doc-logo">CampanhaDigital<span>Comprovante de Envio de Material</span></div>
+            </div>
+            <div class="print-doc-meta text-end">
+              <strong id="printDocNum">Envio #</strong>
+              <span id="printDocDate">Emitido em —</span>
+            </div>
+          </div>
+
+          <div class="print-section mb-4">
+            <div class="print-section-title">Campanha</div>
+            <div class="print-grid">
+              <div class="print-field"><label>Contato receptor</label><span id="pCandidato">—</span></div>
+              <div class="print-field"><label>Cidade / Status</label><span id="pPartido">—</span></div>
+            </div>
+          </div>
+
+          <div class="print-section mb-4">
+            <div class="print-section-title">Material</div>
+            <div class="print-grid">
+              <div class="print-field"><label>Tipo de material</label><span id="pMaterial">—</span></div>
+              <div class="print-field"><label>Quantidade</label><span id="pQtd">—</span></div>
+              <div class="print-field"><label>Data de envio</label><span id="pDataEnvio">—</span></div>
+              <div class="print-field"><label>Status</label><span id="pStatus">—</span></div>
+            </div>
+          </div>
+
+          <div class="print-section mb-4">
+            <div class="print-section-title">Transporte</div>
+            <div class="print-grid">
+              <div class="print-field"><label>Motorista</label><span id="pMotorista">—</span></div>
+              <div class="print-field"><label>CNH</label><span id="pCnh">—</span></div>
+              <div class="print-field"><label>Veículo</label><span id="pVeiculo">—</span></div>
+              <div class="print-field"><label>Placa</label><span id="pPlaca">—</span></div>
+            </div>
+          </div>
+
+          <div class="print-section mb-4">
+            <div class="print-section-title">Destino</div>
+            <div class="print-grid">
+              <div class="print-field"><label>Cidade</label><span id="pCidade">—</span></div>
+              <div class="print-field"><label>Região</label><span id="pRegiao">—</span></div>
+              <div class="print-field full"><label>Contato receptor</label><span id="pContato">—</span></div>
+              <div class="print-field full"><label>Endereço de entrega</label><span id="pEndereco">—</span></div>
+            </div>
+          </div>
+
+          <div class="print-section mb-4" id="printConferSection">
+            <div class="print-section-title">Conferência de Carga</div>
+            <div class="print-grid">
+              <div class="print-field"><label>Status da carga</label><span id="pCargaStatus">Não conferido</span></div>
+              <div class="print-field"><label>Conferido em</label><span id="pCargaData">—</span></div>
+              <div class="print-field full"><label>Observação</label><span id="pCargaObs">—</span></div>
+            </div>
+          </div>
+
+          <div class="print-section mb-4">
+            <div class="print-section-title">Recebimento</div>
+            <div class="print-grid">
+              <div class="print-field"><label>Recebido por</label><span id="pRecebidoPor">Aguardando confirmação</span></div>
+              <div class="print-field"><label>Data de recebimento</label><span id="pDataReceb">—</span></div>
+            </div>
+          </div>
+
+          <div class="print-section mb-4">
+            <div class="print-section-title">Assinatura do Receptor</div>
+            <div class="sign-area">
+              <div style="font-size:.75rem;color:#92aac0;margin-bottom:8px;">Assine abaixo para confirmar o recebimento</div>
+              <div class="sign-canvas-wrap mb-2">
+                <canvas class="sign-canvas" id="signCanvas" width="540" height="140"></canvas>
+              </div>
+              <div class="sign-instructions mb-2">Use o mouse ou o dedo para assinar</div>
+              <button class="btn btn-outline-secondary btn-sm" onclick="clearSignature()"><i class="bi bi-arrow-counterclockwise"></i> Limpar</button>
+            </div>
+          </div>
+
+          <div class="print-footer text-muted small mt-4">
+            Documento gerado em <span id="printGenDate">—</span> · CampanhaDigital · Sistema de Gestão de Campanha
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <style>
+        .print-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            background: rgba(0, 0, 0, 0.7);
+            align-items: center;
+            justify-content: center;
+            z-index: 1080;
+            padding: 1rem;
+        }
+        .print-overlay.open {
+            display: flex;
+        }
+        .print-box {
+            width: min(100%, 920px);
+            max-height: 90vh;
+            overflow-y: auto;
+            background: #fff;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,.2);
+        }
+        .print-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .print-toolbar-actions {
+            display: flex;
+            gap: .5rem;
+            flex-wrap: wrap;
+        }
+        .print-doc-logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+        .print-doc-logo span {
+            display: block;
+            font-size: .85rem;
+            color: #6c757d;
+            margin-top: .25rem;
+        }
+        .print-doc-meta strong {
+            display: block;
+            font-size: 1rem;
+            margin-bottom: .25rem;
+        }
+        .print-doc-meta span {
+            color: #6c757d;
+            font-size: .9rem;
+        }
+        .print-section {
+            padding: 1rem 0;
+            border-top: 1px solid #e9ecef;
+        }
+        .print-section:first-of-type {
+            border-top: none;
+        }
+        .print-section-title {
+            font-weight: 700;
+            margin-bottom: .75rem;
+            color: #212529;
+        }
+        .print-grid {
+            display: grid;
+            gap: 1rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .print-field {
+            background: #f8f9fa;
+            padding: .85rem;
+            border-radius: .5rem;
+        }
+        .print-field.full {
+            grid-column: span 2;
+        }
+        .print-field label {
+            display: block;
+            font-size: .78rem;
+            color: #6c757d;
+            margin-bottom: .35rem;
+        }
+        .print-field span {
+            display: block;
+            font-weight: 600;
+            color: #212529;
+        }
+        .sign-area {
+            padding: 1rem;
+            border: 1px dashed #ced4da;
+            border-radius: .75rem;
+        }
+        .sign-canvas-wrap {
+            background: #fff;
+            border: 1px solid #ced4da;
+            border-radius: .5rem;
+            overflow: hidden;
+        }
+        .sign-canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+            border: none;
+            background: #fff;
+        }
+        .sign-instructions {
+            font-size: .8rem;
+            color: #6c757d;
+        }
+        .print-footer {
+            border-top: 1px solid #e9ecef;
+            padding-top: 1rem;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            .print-overlay, .print-overlay * { visibility: visible; }
+            .print-overlay { position: static; background: #fff; }
+            .print-box { box-shadow: none; }
+            .print-toolbar-actions, .print-toolbar button, .btn { display: none !important; }
+            .sign-area { display: none !important; }
+        }
+
+        #confirmationCodeInput {
+            font-family: monospace;
+            text-align: center;
+        }
+    </style>
+    <script>
+        let shipments = [];
+        let currentStatusFilter = 'ALL';
+
+        const el = id => document.getElementById(id);
+
+        async function loadShipments() {
+            const res = await fetch('/api/material-shipments');
+            shipments = await res.json();
+            populateContactFilter();
+            renderCards();
+        }
+
+        function populateContactFilter() {
+            const contacts = [...new Map((shipments || []).map(s => [s.contactInCity?.id, s.contactInCity])).values()]
+                .filter(contact => contact && contact.id);
+
+            const options = contacts
+                .map(contact => `<option value="${contact.id}">${contact.name}</option>`)
+                .join('');
+
+            el('contactFilter').innerHTML = '<option value="">Todos os contatos</option>' + options;
+        }
+
+        function renderCards() {
+            const search = el('searchInput').value.toLowerCase().trim();
+            const contactId = el('contactFilter').value;
+
+            const filtered = (shipments || []).filter(shipment => {
+                const matchesStatus = currentStatusFilter === 'ALL' || shipment.status === currentStatusFilter;
+                const matchesContact = !contactId || String(shipment.contactInCity?.id) === contactId;
+                const materialsText = (shipment.items || []).map(item => item.campaignMaterial?.name || '').join(' ');
+                const content = [shipment.destinationCity?.name, shipment.contactInCity?.name, materialsText, shipment.shippingDate].filter(Boolean).join(' ').toLowerCase();
+                const matchesSearch = !search || content.includes(search);
+                return matchesStatus && matchesContact && matchesSearch;
+            });
+
+            const container = el('shipmentsCards');
+            container.innerHTML = filtered.map(shipment => {
+                const itemsHtml = (shipment.items || []).map(item => `
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1">
+                        <span>${item.campaignMaterial?.name || 'Material não informado'} →</span>
+                        <span class="text-end"><strong><i class="bi bi-box-seam"></i> ${item.quantity || 0} unidades</strong></span>
+                    </li>
+                `).join('');
+
+                const statusBadge = {
+                    WAITING_SHIPMENT: 'badge bg-secondary',
+                    IN_TRANSIT: 'badge bg-primary',
+                    WAITING_CONTACT: 'badge bg-warning text-dark',
+                    DELIVERED: 'badge bg-success'
+                }[shipment.status] || 'badge bg-secondary';
+
+                const statusName = {
+                    WAITING_SHIPMENT: 'Aguardando Envio',
+                    IN_TRANSIT: 'Em Trânsito',
+                    WAITING_CONTACT: 'Aguardando Contato',
+                    DELIVERED: 'Entregue'
+                }[shipment.status] || shipment.status || '—';
+
+                return `
+                    <div class="col-12">
+                        <div class="card h-100 shadow-sm">
+                            <div class="card-body d-flex flex-column gap-12">
+                                <div class="row pb-3">
+                                    <div class="col">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi bi-truck fs-3 px-2 py-1 rounded" style="background:rgba(46, 97, 199,.1);color:var(--bs-primary)"></i>
+                                            <div>
+                                                <h5 class="card-title mb-0"><strong>Envio #${shipment.id}</strong></h5>
+                                                <small class="text-muted">
+                                                    <strong>
+                                                        <i class="bi bi-geo-alt-fill text-danger"></i> ${shipment.destinationCity?.name || '—'} →
+                                                        <i class="bi bi-calendar-week text-info"></i> ${shipment.shippingDate ? new Date(shipment.shippingDate).toLocaleDateString('pt-BR') : '—'}
+                                                    </strong>
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col text-end">
+                                        <span class="${statusBadge} rounded-pill">${statusName}</span>
+                                    </div>
+                                </div>
+                                <div class="text-muted small">
+
+                                    <p class="mb-2"><strong> <i class="bi bi-truck text-info"></i> Veículo: ${shipment.vehicleModel || '—'} → ${shipment.licensePlate || '—'} </strong> </p>
+                                    <p class="mb-4"><strong> <i class="bi bi-person-vcard-fill text-info"></i> Motorista: ${shipment.driver?.name || '—'} </strong> </p>
+                                </div>
+                                <div class="">
+                                    <p class="mb-2"><i class="bi bi-boxes text-warning"></i> <strong> Materiais </strong></p>
+                                    <ul class="list-group list-group-flush mb-3">
+                                        ${itemsHtml || '<li class="list-group-item px-0 py-1 text-muted">Nenhum item cadastrado</li>'}
+                                    </ul>
+                                </div>
+                                ${shipment.status === 'WAITING_CONTACT' && shipment.confirmationCode ? `
+                                <div class="alert alert-warning mb-3">
+                                    <strong>Material chegou! Código de confirmação:</strong>
+                                    <div class="h2 text-center text-warning my-2">${shipment.confirmationCode}</div>
+                                    <small>O motorista está aguardando no local, passar este código para concluir entrega.</small>
+                                </div>
+                                ` : ''}
+                                <div class="mt-auto d-flex flex-wrap gap-2">
+                                    <button class="btn btn-sm btn-info" onclick="openShipmentReport(${shipment.id})"><i class="bi bi-printer-fill"></i> Relatório</button>
+                                    ${shipment.status === 'WAITING_CONTACT' ? '<span class="text-warning small">Motorista está te aguardando no local</span>' : shipment.status === 'DELIVERED' ? '<span class="text-success small">Entrega confirmada</span>' : shipment.status === 'WAITING_SHIPMENT' ? '<span class="text-muted small">Em separação</span>' : '<span class="text-primary small">Motorista em rota de entrega</span>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            el('emptyState').classList.toggle('d-none', filtered.length !== 0);
+        }
+
+        function filterStatus(status) {
+            currentStatusFilter = status;
+            renderCards();
+        }
+
+        function openShipmentReport(id) {
+            const shipment = shipments.find(item => item.id === id);
+            if (!shipment) return;
+            fillPrintDoc(shipment);
+            document.getElementById('printOverlay').classList.add('open');
+        }
+
+        function closePrintModal() {
+            document.getElementById('printOverlay').classList.remove('open');
+        }
+
+        function clearSignature() {
+            const canvas = document.getElementById('signCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function fillPrintDoc(shipment) {
+            document.getElementById('printDocNum').textContent = `Envio #${shipment.id}`;
+            document.getElementById('printDocDate').textContent = `Emitido em ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}`;
+            document.getElementById('pCandidato').textContent = shipment.contactInCity?.name || '—';
+            document.getElementById('pPartido').textContent = `${shipment.destinationCity?.name || '—'} · ${shipment.status || '—'}`;
+            document.getElementById('pMaterial').textContent = (shipment.items || []).map(item => item.campaignMaterial?.name || '—').join(', ') || '—';
+            const totalQty = (shipment.items || []).reduce((sum, item) => sum + (item.quantity || 0), 0);
+            document.getElementById('pQtd').textContent = `${totalQty} unidades`;
+            document.getElementById('pDataEnvio').textContent = shipment.shippingDate ? new Date(shipment.shippingDate).toLocaleDateString('pt-BR') : '—';
+            document.getElementById('pStatus').textContent = {
+                WAITING_SHIPMENT: 'Aguardando envio',
+                IN_TRANSIT: 'Em trânsito',
+                WAITING_CONTACT: 'Aguardando contato',
+                DELIVERED: 'Entregue'
+            }[shipment.status] || shipment.status || '—';
+            document.getElementById('pMotorista').textContent = shipment.driver?.name || '—';
+            document.getElementById('pCnh').textContent = `${shipment.driver?.driverLicense || '—'} · Cat. ${shipment.driver?.driverLicenseCategory || '—'}`;
+            document.getElementById('pVeiculo').textContent = shipment.vehicleModel || '—';
+            document.getElementById('pPlaca').textContent = shipment.licensePlate || '—';
+            document.getElementById('pCidade').textContent = `${shipment.destinationCity?.name || '—'}${shipment.destinationCity?.state ? ' – ' + shipment.destinationCity.state : ''}`;
+            document.getElementById('pRegiao').textContent = shipment.destinationCity?.name || '—';
+            document.getElementById('pContato').textContent = shipment.contactInCity?.name || '—';
+            document.getElementById('pEndereco').textContent = shipment.contactInCity?.address || '—';
+            document.getElementById('pCargaStatus').textContent = {
+                WAITING_SHIPMENT: 'Não conferido',
+                IN_TRANSIT: 'Em conferência',
+                WAITING_CONTACT: 'Aguardando contato',
+                DELIVERED: 'Concluído'
+            }[shipment.status] || 'Não conferido';
+            document.getElementById('pCargaData').textContent = shipment.updatedAt ? new Date(shipment.updatedAt).toLocaleDateString('pt-BR') : '—';
+            document.getElementById('pCargaObs').textContent = '—';
+            document.getElementById('pRecebidoPor').textContent = shipment.status === 'DELIVERED' ? shipment.contactInCity?.name || '—' : 'Aguardando confirmação';
+            document.getElementById('pDataReceb').textContent = shipment.status === 'DELIVERED' && shipment.updatedAt ? new Date(shipment.updatedAt).toLocaleDateString('pt-BR') : '—';
+            document.getElementById('printGenDate').textContent = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            clearSignature();
+        }
+
+        document.addEventListener('DOMContentLoaded', loadShipments);
+    </script>
+</content>
+</html>

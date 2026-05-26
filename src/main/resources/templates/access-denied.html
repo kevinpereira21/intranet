@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <title>Acesso negado</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f9f9f9; color: #333; }
+        .message-box { max-width: 520px; margin: 10% auto; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .message-box h1 { margin-bottom: 1rem; }
+        .message-box a { color: #2a6f97; text-decoration: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="message-box">
+    <h1>Acesso negado</h1>
+    <p>Você não tem permissão para acessar esta página.</p>
+    <p><a th:href="@{/home}">Voltar para o painel</a></p>
+</div>
+</body>
+</html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Abrir Chamado', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Abrir Chamado</h1>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <form id="ticketForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="category">Categoria *</label>
+                            <select id="category" class="form-select" required onchange="onCategoryChange()">
+                                <option value="">Selecione...</option>
+                            </select>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="col-12 mb-3">
+                            <label class="form-label" for="itemsContainer">Itens</label>
+                            <div id="itemsContainer"></div>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="addItemRow()">
+                                <i class="bi bi-plus-circle"></i> Adicionar item
+                            </button>
+                            <div class="invalid-feedback d-block" id="itemsError" style="display:none;">Preencha os itens ou remova-os para enviar sem itens.</div>
+                        </div>
+
+                        <div class="col-12 mb-3">
+                            <label class="form-label" for="description">Descrição *</label>
+                            <textarea id="description" class="form-control" rows="4" required></textarea>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="col-12 d-flex justify-content-end">
+                            <button type="button" class="btn btn-secondary me-2" onclick="history.back()">Cancelar</button>
+                            <button type="button" class="btn btn-primary" onclick="saveTicket()">Abrir Chamado</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let categories = [];
+        let items = [];
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) feedback.textContent = message;
+        }
+
+        async function loadCategories() {
+            try {
+                const res = await fetch('/api/ticketcategories');
+                categories = await res.json();
+                const sel = el('category');
+                sel.innerHTML = '<option value="">Selecione...</option>';
+                categories.forEach(c => {
+                    const o = document.createElement('option');
+                    o.value = c.id;
+                    o.textContent = c.name + (c.department ? ' - ' + c.department.name : '');
+                    sel.appendChild(o);
+                });
+            } catch (e) {
+                showErrorAlert('Erro ao carregar categorias');
+            }
+        }
+
+        async function loadItemsByCategory(categoryId) {
+            try {
+                const res = await fetch(`/api/ticketitems/bycategory/${categoryId}`);
+                items = await res.json();
+                updateItemSelects();
+            } catch (e) {
+                showErrorAlert('Erro ao carregar itens');
+            }
+        }
+
+        function updateItemSelects() {
+            document.querySelectorAll('.item-select').forEach(select => {
+                const current = select.value;
+                select.innerHTML = '<option value="">Selecione...</option>';
+                items.forEach(i => {
+                    const o = document.createElement('option');
+                    o.value = i.id;
+                    o.textContent = i.name;
+                    select.appendChild(o);
+                });
+                if (current) select.value = current;
+            });
+        }
+
+        function onCategoryChange(){
+            const catId = el('category').value;
+            if (!catId) {
+                items = [];
+                updateItemSelects();
+                return;
+            }
+            loadItemsByCategory(catId);
+        }
+
+        function addItemRow() {
+            const container = el('itemsContainer');
+            const row = document.createElement('div');
+            row.className = 'row align-items-end item-row mb-2';
+            row.innerHTML = `
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Item</label>
+                    <select class="form-select item-select" required>
+                        <option value="">Selecione...</option>
+                    </select>
+                    <div class="invalid-feedback">Campo obrigatório</div>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Quantidade</label>
+                    <input type="number" class="form-control item-quantity" min="1" value="1" required>
+                    <div class="invalid-feedback">Informe uma quantidade válida</div>
+                </div>
+                <div class="col-md-2 mb-2 text-end">
+                    <button type="button" class="btn btn-outline-danger" onclick="removeItemRow(this)">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(row);
+            updateItemSelects();
+        }
+
+        function removeItemRow(button) {
+            const row = button.closest('.item-row');
+            if (row) row.remove();
+        }
+
+        function validateItemRows() {
+            const rows = document.querySelectorAll('.item-row');
+            const error = el('itemsError');
+            let valid = true;
+            if (!rows.length) {
+                error.style.display = 'none';
+                return true;
+            }
+
+            rows.forEach(row => {
+                const select = row.querySelector('.item-select');
+                const quantity = row.querySelector('.item-quantity');
+                if (!select.value) {
+                    select.classList.add('is-invalid');
+                    valid = false;
+                }
+                if (!quantity.value || Number(quantity.value) <= 0) {
+                    quantity.classList.add('is-invalid');
+                    valid = false;
+                }
+            });
+
+            error.style.display = valid ? 'none' : 'block';
+            return valid;
+        }
+
+        async function saveTicket(){
+            clearAllValidation();
+            const categoryField = el('category');
+            const descriptionField = el('description');
+
+            let hasError = false;
+            if (!categoryField.value) { validateField(categoryField, 'Campo obrigatório'); hasError = true; }
+            if (!descriptionField.value.trim()) { validateField(descriptionField, 'Campo obrigatório'); hasError = true; }
+            if (!validateItemRows()) hasError = true;
+
+            if (hasError) { showWarningAlert('Preencha os campos obrigatórios'); return; }
+
+            const ticketRows = Array.from(document.querySelectorAll('.item-row')).map(row => ({
+                ticketItem: { id: parseInt(row.querySelector('.item-select').value) },
+                quantity: parseInt(row.querySelector('.item-quantity').value)
+            })).filter(item => item.ticketItem.id && item.quantity > 0);
+
+            const payload = {
+                description: descriptionField.value.trim(),
+                category: { id: parseInt(categoryField.value) },
+                ticketItems: ticketRows,
+                ticketHistory: [],
+                file: []
+            };
+
+            try {
+                const res = await fetch('/api/tickets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    showSuccessAlert('Chamado aberto com sucesso');
+                    setTimeout(() => { window.location.href = '/tickets'; }, 1200);
+                } else {
+                    const err = await res.text();
+                    showErrorAlert(`Erro: ${err}`);
+                }
+            } catch (e) {
+                showErrorAlert('Erro ao criar chamado');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCategories();
+        });
+    </script>
+
+</content>
+
+</html>
