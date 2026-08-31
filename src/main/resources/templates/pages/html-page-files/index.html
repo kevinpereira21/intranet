@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Páginas HTML', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h3 mb-1">Páginas HTML</h1>
+                <div class="text-muted">Envie, liste e visualize arquivos HTML salvos.</div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <form id="htmlPageForm" class="row g-3">
+                    <div class="col-12 col-lg-4">
+                        <label class="form-label">Nome</label>
+                        <input type="text" id="name" class="form-control" placeholder="Nome para exibição">
+                    </div>
+
+                    <div class="col-12 col-lg-5">
+                        <label class="form-label">Arquivo HTML *</label>
+                        <input type="file" id="file" class="form-control" accept=".html,.htm,text/html" required>
+                        <div class="invalid-feedback">Informe um arquivo .html ou .htm</div>
+                    </div>
+
+                    <div class="col-12 col-lg-3 d-grid align-self-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-upload"></i> Salvar arquivo
+                        </button>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="border rounded p-3">
+                            <div class="fw-semibold mb-2">Permissões</div>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-lg-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="publicFile">
+                                        <label class="form-check-label" for="publicFile">Arquivo público</label>
+                                    </div>
+                                </div>
+
+                                <div class="col-12 col-lg-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="departmentAccess">
+                                        <label class="form-check-label" for="departmentAccess">
+                                            Liberar para meu setor
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="col-12 col-lg-4">
+                                    <label class="form-label">Usuários liberados</label>
+                                    <select class="form-select" id="allowedUsers" multiple size="4"></select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle" id="htmlPagesTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nome</th>
+                            <th>Arquivo</th>
+                            <th>Tamanho</th>
+                            <th>Permissão</th>
+                            <th>Criado em</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="permissionsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Permissões do arquivo HTML</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="modalPublicFile">
+                        <label class="form-check-label" for="modalPublicFile">Arquivo público</label>
+                    </div>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="modalDepartmentAccess">
+                        <label class="form-check-label" for="modalDepartmentAccess">
+                            Liberar para meu setor
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="form-label">Usuários liberados</label>
+                        <select class="form-select" id="modalAllowedUsers" multiple size="8"></select>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="savePermissions()">
+                        <i class="bi bi-shield-check"></i> Salvar permissões
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let htmlPages = [];
+        let users = [];
+        let dataTable = null;
+        let permissionEditingId = null;
+
+        const el = id => document.getElementById(id);
+
+        function escapeHtml(value) {
+            return (value || '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        function formatDate(value) {
+            if (!value) return '';
+            return new Date(value).toLocaleString('pt-BR');
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes) return '0 KB';
+            const kb = bytes / 1024;
+            if (kb < 1024) return `${kb.toFixed(1)} KB`;
+            return `${(kb / 1024).toFixed(1)} MB`;
+        }
+
+        function resolveUserName(user) {
+            if (user.person && user.person.name) return user.person.name;
+            return user.username || user.name || '';
+        }
+
+        function clearValidation() {
+            el('file').classList.remove('is-invalid');
+        }
+
+        async function loadUsers() {
+            if (users.length > 0) return;
+
+            const response = await fetch('/api/users');
+            users = await response.json();
+
+            fillUserSelect(el('allowedUsers'), []);
+        }
+
+        function fillUserSelect(select, selectedUserIds = []) {
+            select.innerHTML = users.map(user => {
+                const selected = selectedUserIds.includes(user.id) ? 'selected' : '';
+                return `<option value="${user.id}" ${selected}>${escapeHtml(resolveUserName(user))}</option>`;
+            }).join('');
+        }
+
+        async function loadHtmlPages() {
+            try {
+                const response = await fetch('/api/html-page-files');
+                htmlPages = await response.json();
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar páginas HTML');
+            }
+        }
+
+        function renderPermissionSummary(row) {
+            const items = [];
+            if (row.currentUserOwner) items.push('Dono');
+            if (row.publicFile) items.push('Público');
+            if (row.departmentAccess) items.push('Setor');
+            if ((row.allowedUsers || []).length) items.push(`${row.allowedUsers.length} usuário(s)`);
+            return items.length ? items.join(', ') : 'Privado';
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#htmlPagesTable').DataTable({
+                    language: { url: '/assets/vendors/DataTables/pt-BR.json' },
+                    data: htmlPages,
+                    columns: [
+                        { data: 'id' },
+                        {
+                            data: 'name',
+                            render: data => escapeHtml(data)
+                        },
+                        {
+                            data: 'originalFileName',
+                            render: data => escapeHtml(data)
+                        },
+                        {
+                            data: 'fileSize',
+                            render: data => formatFileSize(data)
+                        },
+                        {
+                            data: null,
+                            render: (data, type, row) => escapeHtml(renderPermissionSummary(row))
+                        },
+                        {
+                            data: 'createdAt',
+                            render: data => formatDate(data)
+                        },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <a class="btn btn-sm btn-outline-primary" href="/api/html-page-files/${row.id}/view" target="_blank" rel="noopener">
+                                    <i class="bi bi-eye"></i> Ver
+                                </a>
+                                <button class="btn btn-sm btn-outline-warning"
+                                        onclick="openPermissionsModal(${row.id})"
+                                        ${row.currentUserOwner ? '' : 'disabled title="Somente o dono pode alterar permissões"'}>
+                                    <i class="bi bi-shield-lock"></i> Permissões
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(htmlPages);
+                dataTable.draw();
+            }
+        }
+
+        function appendPermissionsToFormData(formData) {
+            formData.append('publicFile', el('publicFile').checked);
+            formData.append('departmentAccess', el('departmentAccess').checked);
+            Array.from(el('allowedUsers').selectedOptions)
+                .forEach(option => formData.append('allowedUserIds', option.value));
+        }
+
+        async function saveHtmlPage(event) {
+            event.preventDefault();
+            clearValidation();
+
+            const fileField = el('file');
+            const file = fileField.files[0];
+
+            if (!file || !/\.(html|htm)$/i.test(file.name)) {
+                fileField.classList.add('is-invalid');
+                showWarningAlert('Informe um arquivo .html ou .htm');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('name', el('name').value.trim());
+            appendPermissionsToFormData(formData);
+
+            try {
+                const response = await fetch('/api/html-page-files', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    el('htmlPageForm').reset();
+                    fillUserSelect(el('allowedUsers'), []);
+                    showSuccessAlert('Arquivo salvo com sucesso');
+                    await loadHtmlPages();
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(error || 'Erro ao salvar arquivo');
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar arquivo');
+            }
+        }
+
+        async function openPermissionsModal(id) {
+            await loadUsers();
+
+            const htmlPage = htmlPages.find(item => item.id === id);
+            if (!htmlPage || !htmlPage.currentUserOwner) return;
+
+            permissionEditingId = id;
+            el('modalPublicFile').checked = htmlPage.publicFile || false;
+            el('modalDepartmentAccess').checked = htmlPage.departmentAccess || false;
+            fillUserSelect(
+                el('modalAllowedUsers'),
+                (htmlPage.allowedUsers || []).map(user => user.id)
+            );
+
+            new bootstrap.Modal(el('permissionsModal')).show();
+        }
+
+        async function savePermissions() {
+            if (!permissionEditingId) return;
+
+            const payload = {
+                publicFile: el('modalPublicFile').checked,
+                departmentAccess: el('modalDepartmentAccess').checked,
+                allowedUserIds: Array
+                    .from(el('modalAllowedUsers').selectedOptions)
+                    .map(option => Number(option.value))
+            };
+
+            try {
+                const response = await fetch(`/api/html-page-files/${permissionEditingId}/permissions`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(el('permissionsModal')).hide();
+                    permissionEditingId = null;
+                    showSuccessAlert('Permissões salvas com sucesso');
+                    await loadHtmlPages();
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(error || 'Erro ao salvar permissões');
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar permissões');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            el('htmlPageForm').addEventListener('submit', saveHtmlPage);
+            await loadUsers();
+            await loadHtmlPages();
+        });
+    </script>
+</content>
+
+</html>

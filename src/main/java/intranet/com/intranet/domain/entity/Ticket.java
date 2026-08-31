@@ -36,6 +36,9 @@ public class Ticket {
     private Timestamp updated;
     private Timestamp closed;
 
+    @Transient
+    private String statusChangeReason;
+
     @ManyToMany(fetch = FetchType.LAZY)
     private List<TicketHistory> ticketHistory;
 

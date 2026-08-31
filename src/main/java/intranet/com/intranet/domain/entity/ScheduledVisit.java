@@ -21,6 +21,8 @@ public class ScheduledVisit {
 
     private Timestamp conclusion;
 
+    private Boolean cancelled = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     private User technical;
 }

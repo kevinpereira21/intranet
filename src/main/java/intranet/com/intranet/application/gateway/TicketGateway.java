@@ -15,7 +15,7 @@ public class TicketGateway {
     private final TicketRepository ticketRepository;
 
     public Optional<Ticket> findById(Integer id){
-        return ticketRepository.findById(id);
+        return ticketRepository.findByIdWithDetails(id);
     }
 
     public List<Ticket> findAll(){
@@ -28,6 +28,10 @@ public class TicketGateway {
 
     public List<Ticket> findByCategoryDepartmentId(Integer departmentId) {
         return ticketRepository.findByCategoryDepartmentId(departmentId);
+    }
+
+    public List<Ticket> findByRequesterId(Integer requesterId) {
+        return ticketRepository.findByRequesterId(requesterId);
     }
 
     public void deleteById(Integer id){

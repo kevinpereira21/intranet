@@ -5,20 +5,18 @@ import intranet.com.intranet.application.usecase.reportfolder.*;
 import intranet.com.intranet.domain.entity.File;
 import intranet.com.intranet.domain.entity.ReportFolder;
 import lombok.AllArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.core.io.Resource;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +28,7 @@ public class ReportFolderRestController {
     private final FindByParentFolderIsNull findByParentFolderIsNull;
     private final ListAllReportFolder listAllReportFolder;
     private final CreateReportFolder createReportFolder;
+    private final UpdateReportFolder updateReportFolder;
     private final DeleteReportFolder deleteReportFolder;
     private final FindByParentFolder findByParentFolder;
     private final FindByIdReportFolder findByIdReportFolder;
@@ -38,18 +37,19 @@ public class ReportFolderRestController {
     private final RemoveFileInReportFolder removeFileInReportFolder;
 
     @GetMapping({"/root","/raiz"})
-    public ResponseEntity<List<ReportFolder>> root(){
-        return ResponseEntity.ok(findByParentFolderIsNull.execute());
+    public ResponseEntity<List<ReportFolder>> root(Authentication authentication){
+        return ResponseEntity.ok(findByParentFolderIsNull.execute(authentication.getName()));
     }
 
     @GetMapping
-    public ResponseEntity<List<ReportFolder>> findAll(){
-        return ResponseEntity.ok(listAllReportFolder.execute());
+    public ResponseEntity<List<ReportFolder>> findAll(Authentication authentication){
+        return ResponseEntity.ok(listAllReportFolder.execute(authentication.getName()));
     }
 
     @GetMapping("/byparentfolder/{id}")
-    public ResponseEntity<List<ReportFolder>> findByParentFolderId(@PathVariable Long id){
-        return ResponseEntity.ok(findByParentFolder.execute(id));
+    public ResponseEntity<List<ReportFolder>> findByParentFolderId(@PathVariable Long id,
+                                                                   Authentication authentication){
+        return ResponseEntity.ok(findByParentFolder.execute(id, authentication.getName()));
     }
 
     @GetMapping("/files/{id}")
@@ -60,8 +60,9 @@ public class ReportFolderRestController {
     }
 
     @PostMapping
-    public ResponseEntity<ReportFolder> save(@RequestBody ReportFolder reportFolder){
-        return ResponseEntity.ok(createReportFolder.execute(reportFolder));
+    public ResponseEntity<ReportFolder> save(@RequestBody ReportFolder reportFolder,
+                                             Authentication authentication){
+        return ResponseEntity.ok(createReportFolder.execute(reportFolder, authentication.getName()));
     }
 
     @PostMapping("/upload")
@@ -97,7 +98,7 @@ public class ReportFolderRestController {
     @PutMapping("/{id}")
     public ResponseEntity<ReportFolder> update(@PathVariable Long id, @RequestBody ReportFolder reportFolder){
         reportFolder.setId(id);
-        return ResponseEntity.ok(createReportFolder.execute(reportFolder));
+        return ResponseEntity.ok(updateReportFolder.execute(reportFolder));
     }
 
     @DeleteMapping("/{id}")

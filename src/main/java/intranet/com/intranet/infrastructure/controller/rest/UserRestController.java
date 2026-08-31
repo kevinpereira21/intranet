@@ -21,6 +21,11 @@ public class UserRestController {
         return ResponseEntity.ok(users);
     }
 
+    @GetMapping("/department/{departmentId}")
+    public ResponseEntity<List<User>> findAllByDepartmentId(@PathVariable Integer departmentId) {
+        return ResponseEntity.ok(userGateway.findAllByDepartmentId(departmentId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<User> findById(@PathVariable Integer id) {
         return userGateway.findById(id)

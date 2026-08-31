@@ -18,4 +18,7 @@ public class TicketCategory {
     @ManyToOne(fetch = FetchType.LAZY)
     private Department department;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    private TicketSLA ticketSLA;
+
 }

@@ -57,6 +57,17 @@ public class ScheduledVisitRestController {
         );
     }
 
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<ScheduledVisit> cancel(@PathVariable Integer id) {
+        return findScheduledVisitById.execute(id)
+                .map(scheduledVisit -> {
+                    scheduledVisit.setCancelled(true);
+                    ScheduledVisit updated = updateScheduledVisit.execute(scheduledVisit);
+                    return ResponseEntity.ok(updated);
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         deleteScheduledVisit.execute(id);

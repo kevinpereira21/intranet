@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="pt-br"
+      th:replace="~{layout/dashboard :: layout(~{:: content}, 'Documentos Digitais', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+
+    <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+
+    <style>
+        #documentEditor {
+            height: 420px;
+        }
+
+        #documentModal .modal-body {
+            background: #262b31;
+        }
+
+        .document-builder-dialog {
+            width: 100vw;
+            max-width: 100vw;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .document-builder-dialog .modal-content {
+            height: 100vh;
+            border-radius: 0;
+        }
+
+        #documentModal .modal-content {
+            background: #1f2328;
+            color: #e5e7eb;
+        }
+
+        #documentModal .modal-header,
+        #documentModal .modal-footer {
+            border-color: #3b424b;
+        }
+
+        .document-builder-sidebar {
+            background: #1f1f1f;
+            border-right: 1px solid #3b424b;
+            width: 420px;
+            flex: 0 0 420px;
+            min-height: calc(100vh - 57px);
+            max-height: calc(100vh - 57px);
+            overflow: auto;
+        }
+
+        .document-builder-stage {
+            background: #2b3036;
+            min-height: calc(100vh - 57px);
+            max-height: calc(100vh - 57px);
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 24px;
+        }
+
+        .document-builder-card {
+            border: 1px solid #3b424b;
+            border-radius: 6px;
+            padding: 12px;
+            background: #252525;
+        }
+
+        .document-builder-label {
+            font-size: .75rem;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        #documentModal .ql-toolbar.ql-snow {
+            background: #252525;
+            border-color: #3b424b;
+            border-radius: 6px 6px 0 0;
+            color: #e5e7eb;
+        }
+
+        #documentModal .ql-container.ql-snow {
+            background: #fff;
+            border-color: #3b424b;
+            border-radius: 0 0 6px 6px;
+            color: #111;
+            height: 355px;
+            position: relative;
+            z-index: 2;
+        }
+
+        #documentModal .ql-editor {
+            background: #fff;
+            color: #111;
+            min-height: 355px;
+            user-select: text;
+            pointer-events: auto;
+        }
+
+        #documentModal .ql-editor.ql-blank::before {
+            color: var(--bs-secondary-color);
+        }
+
+        #documentModal .ql-snow .ql-picker,
+        #documentModal .ql-snow .ql-picker-label,
+        #documentModal .ql-snow .ql-picker-item,
+        #documentModal .ql-snow button {
+            color: #e5e7eb;
+        }
+
+        #documentModal .ql-snow .ql-stroke {
+            stroke: currentColor;
+        }
+
+        #documentModal .ql-snow .ql-fill {
+            fill: currentColor;
+        }
+
+        #documentModal .ql-snow .ql-picker-options {
+            background: #252525;
+            border-color: #3b424b;
+            box-shadow: 0 8px 20px rgba(var(--bs-body-color-rgb), 0.12);
+        }
+
+        #documentModal .ql-snow .ql-picker-label:hover,
+        #documentModal .ql-snow .ql-picker-item:hover,
+        #documentModal .ql-snow button:hover,
+        #documentModal .ql-snow button.ql-active,
+        #documentModal .ql-snow .ql-picker-label.ql-active,
+        #documentModal .ql-snow .ql-picker-item.ql-selected {
+            color: var(--bs-primary);
+        }
+
+        #documentPreview {
+            min-height: 1123px;
+        }
+
+        #documentViewModal .modal-body {
+            background: #2b3036;
+        }
+
+        .document-view-stage {
+            min-height: calc(100vh - 140px);
+            max-height: calc(100vh - 140px);
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 24px;
+        }
+
+        #documentEditorPreview {
+            min-height: 1020px;
+            overflow: auto;
+            background: #fff;
+            color: #111;
+        }
+
+        .document-editor-preview-shell {
+            width: 794px;
+            max-width: 100%;
+        }
+
+        .document-pdf-page {
+            background: #fff;
+            color: #111;
+            padding: 64px;
+            width: 794px;
+            min-height: 1123px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, .35);
+            font-family: "Times New Roman", Times, serif;
+            line-height: 1.45;
+        }
+
+        .document-view-page {
+            width: 794px;
+            min-height: 1123px;
+            background: #fff;
+            color: #111;
+            padding: 64px;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, .35);
+            font-family: "Times New Roman", Times, serif;
+            line-height: 1.45;
+        }
+
+        @media (max-width: 991.98px) {
+            .document-builder-sidebar {
+                width: 100%;
+                flex: 0 0 auto;
+                min-height: auto;
+                max-height: none;
+                border-right: 0;
+                border-bottom: 1px solid #3b424b;
+            }
+
+            .document-builder-stage {
+                min-height: 70vh;
+                max-height: none;
+            }
+        }
+
+        .document-signatures {
+            border-top: 1px solid var(--bs-border-color);
+            margin-top: 32px;
+            padding-top: 20px;
+        }
+
+        .document-signature-item {
+            border: 1px solid var(--bs-border-color);
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 10px;
+        }
+
+        .document-action-group {
+            white-space: nowrap;
+        }
+    </style>
+
+    <div class="container-fluid p-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h3 mb-0">Documentos Digitais</h1>
+                <small class="text-muted" id="breadcrumb">
+                    Raiz
+                </small>
+            </div>
+
+            <div>
+                <button class="btn btn-secondary me-2" id="btnBack" onclick="goBack()" style="display:none;">
+                    <i class="bi bi-arrow-left"></i> Voltar
+                </button>
+
+                <button class="btn btn-primary" onclick="openCreateModal()">
+                    <i class="bi bi-folder-plus"></i> Nova Pasta
+                </button>
+            </div>
+        </div>
+
+        <!-- Pastas -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Pastas</h5>
+            </div>
+
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="foldersTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nome</th>
+                            <th>Data Criação</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Documentos -->
+        <div class="card" id="documentsCard" style="display:none;">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Documentos da Pasta</h5>
+                <button class="btn btn-primary btn-sm" onclick="openCreateDocumentModal()">
+                    <i class="bi bi-file-earmark-plus"></i> Novo Documento
+                </button>
+            </div>
+
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="documentsTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Status</th>
+                            <th>Data Abertura</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modal Pasta -->
+    <div class="modal fade" id="folderModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 id="modalTitle">Nova Pasta</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <form id="folderForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="folderName"
+                                   required>
+
+                            <div class="invalid-feedback">
+                                Campo obrigatório
+                            </div>
+                        </div>
+
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="folderPublic">
+                            <label class="form-check-label" for="folderPublic">
+                                Pasta pública
+                            </label>
+                        </div>
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="folderDepartmentAccess">
+                            <label class="form-check-label" for="folderDepartmentAccess">
+                                Permitir acesso para pessoas do meu setor
+                            </label>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Usuários com acesso</label>
+                            <select class="form-select"
+                                    id="folderAllowedUsers"
+                                    multiple
+                                    size="6">
+                            </select>
+                        </div>
+
+                    </form>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button class="btn btn-primary"
+                            onclick="saveFolder()">
+                        Salvar
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Documento -->
+    <div class="modal fade" id="documentModal" tabindex="-1">
+        <div class="modal-dialog modal-fullscreen document-builder-dialog">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 id="documentModalTitle">Novo Documento</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body p-0">
+                    <div class="d-lg-flex">
+                        <div class="document-builder-sidebar p-3">
+                            <div class="document-builder-card mb-3">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="document-builder-label">Documento</div>
+                                        <strong id="documentBuilderCode">Novo documento</strong>
+                                    </div>
+                                    <span class="badge bg-warning text-dark" id="documentBuilderStatus">Rascunho</span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="document-builder-label mb-2">Conteúdo</div>
+                                <div class="alert alert-warning py-2"
+                                     id="documentEditLockMessage"
+                                     style="display:none;">
+                                    Documento assinado. A edição do conteúdo está bloqueada.
+                                </div>
+                                <div id="documentEditor"></div>
+                            </div>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-primary" id="btnSaveEditingDocument" onclick="saveDocument()">
+                                    <i class="bi bi-save"></i> Salvar
+                                </button>
+                                <button type="button"
+                                        class="btn btn-success"
+                                        id="btnSignEditingDocument"
+                                        onclick="signEditingDocument()"
+                                        style="display:none;">
+                                    <i class="bi bi-pen"></i> Assinar
+                                </button>
+                                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </div>
+                        <div class="document-builder-stage flex-grow-1">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-3 text-light">
+                                    <div>
+                                        <div class="document-builder-label">Pré-visualização</div>
+                                        <small>Atualiza automaticamente conforme o conteúdo é editado.</small>
+                                    </div>
+                                </div>
+                                <div class="document-editor-preview-shell">
+                                    <div id="documentEditorPreview" class="document-pdf-page"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Visualizacao Documento -->
+    <div class="modal fade" id="documentViewModal" tabindex="-1">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5>Visualizar Documento</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body p-0">
+                    <div class="document-view-stage">
+                        <div class="document-view-page" id="documentPreview"></div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Fechar
+                    </button>
+
+                    <button class="btn btn-outline-danger"
+                            onclick="viewCurrentDocumentPdf()">
+                        <i class="bi bi-filetype-pdf"></i> Visualizar PDF
+                    </button>
+
+                    <button class="btn btn-outline-success"
+                            onclick="downloadCurrentDocumentPdf()">
+                        <i class="bi bi-download"></i> Download
+                    </button>
+
+                    <button class="btn btn-success"
+                            id="btnSignCurrentDocument"
+                            onclick="signCurrentDocument()">
+                        <i class="bi bi-pen"></i> Assinar
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Envio Documento -->
+    <div class="modal fade" id="documentShipmentModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5>Enviar Documento</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <form id="documentShipmentForm">
+
+                        <div class="mb-3">
+                            <label class="form-label">Mensagem</label>
+                            <textarea class="form-control"
+                                      id="shipmentMessage"
+                                      rows="4"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Departamento *</label>
+                            <select class="form-select"
+                                    id="shipmentDestinationDepartment"
+                                    onchange="loadShipmentUsers()"
+                                    required>
+                                <option value="">Selecione</option>
+                            </select>
+
+                            <div class="invalid-feedback">
+                                Campo obrigatório
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Usuário de destino</label>
+                            <select class="form-select"
+                                    id="shipmentDestinationUser"
+                                    disabled>
+                                <option value="">Selecione um departamento</option>
+                            </select>
+                        </div>
+
+                    </form>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button class="btn btn-primary"
+                            onclick="sendDocumentShipment()">
+                        Enviar
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Transferencia Documento -->
+    <div class="modal fade" id="documentTransferModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5>Transferir Documento</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Pasta de destino *</label>
+                        <select class="form-select"
+                                id="transferDestinationFolder">
+                            <option value="">Selecione</option>
+                        </select>
+
+                        <div class="invalid-feedback">
+                            Campo obrigatório
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+
+                    <button class="btn btn-primary"
+                            onclick="transferDocument()">
+                        Transferir
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+
+    <script>
+
+        let folders = [];
+        let documents = [];
+        let documentEditor = null;
+        let editingDocumentId = null;
+        let editingDocumentLocked = false;
+        let currentPreviewHtml = '';
+        let currentViewDocumentId = null;
+        let shipmentDocumentId = null;
+        let transferDocumentId = null;
+        let departments = [];
+        let users = [];
+
+        let editingId = null;
+
+        let currentFolderId = null;
+        let currentFolderName = null;
+
+        let folderHistory = [];
+
+        let foldersTable;
+        let documentsTable;
+
+        function clearValidation() {
+            document.querySelectorAll('.is-invalid')
+                .forEach(x => x.classList.remove('is-invalid'));
+        }
+
+        async function loadRootFolders() {
+
+            try {
+
+                const response = await fetch('/api/digital-document-folders');
+
+                folders = await response.json();
+
+                documents = [];
+
+                currentFolderId = null;
+                currentFolderName = null;
+                folderHistory = [];
+
+                updateBreadcrumb();
+
+                renderFoldersTable();
+                renderDocumentsTable();
+
+                document.getElementById('btnBack').style.display = 'none';
+                document.getElementById('documentsCard').style.display = 'none';
+
+            } catch {
+                showErrorAlert('Erro ao carregar pastas');
+            }
+
+        }
+
+        async function openFolder(id) {
+
+            try {
+
+                const folderResponse = await fetch(`/api/digital-document-folders/${id}`);
+                const folderData = await folderResponse.json();
+
+                if(folderData){
+                    currentFolderName = folderData.name;
+                    documents = folderData.digitalDocuments || [];
+                }
+
+                const response = await fetch(`/api/digital-document-folders/parent/${id}`);
+
+                folders = await response.json();
+
+                currentFolderId = id;
+
+                folderHistory.push({
+                    id: id,
+                    name: currentFolderName
+                });
+
+                updateBreadcrumb();
+
+                renderFoldersTable();
+
+                renderDocumentsTable();
+
+                document.getElementById('btnBack').style.display = 'inline-block';
+                document.getElementById('documentsCard').style.display = 'block';
+
+            } catch {
+                showErrorAlert('Erro ao carregar pasta');
+            }
+
+        }
+
+        async function refreshCurrentFolder() {
+
+            if(!currentFolderId) return;
+
+            const folderResponse = await fetch(`/api/digital-document-folders/${currentFolderId}`);
+            const folderData = await folderResponse.json();
+
+            documents = folderData.digitalDocuments || [];
+
+            const response = await fetch(`/api/digital-document-folders/parent/${currentFolderId}`);
+
+            folders = await response.json();
+
+            renderFoldersTable();
+            renderDocumentsTable();
+
+        }
+
+        function updateBreadcrumb() {
+
+            const breadcrumb = document.getElementById('breadcrumb');
+
+            if(folderHistory.length === 0){
+                breadcrumb.innerHTML = 'Raiz';
+                return;
+            }
+
+            breadcrumb.innerHTML =
+                'Raiz / ' +
+                folderHistory.map(f => f.name).join(' / ');
+        }
+
+        async function goBack() {
+
+            if(folderHistory.length <= 1){
+
+                loadRootFolders();
+                return;
+            }
+
+            folderHistory.pop();
+
+            const previousFolder = folderHistory[folderHistory.length - 1];
+
+            try {
+
+                currentFolderId = previousFolder.id;
+                currentFolderName = previousFolder.name;
+
+                const response = await fetch(`/api/digital-document-folders/parent/${previousFolder.id}`);
+
+                folders = await response.json();
+
+                const folderResponse = await fetch(`/api/digital-document-folders/${previousFolder.id}`);
+                const folderData = await folderResponse.json();
+
+                documents = folderData.digitalDocuments || [];
+
+                renderFoldersTable();
+
+                renderDocumentsTable();
+
+                updateBreadcrumb();
+
+            } catch {
+                showErrorAlert('Erro ao voltar');
+            }
+
+        }
+
+        function renderFoldersTable() {
+
+            if(!foldersTable){
+
+                foldersTable = $('#foldersTable').DataTable({
+
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+
+                    data: folders,
+
+                    columns: [
+
+                        { data: 'id' },
+
+                        { data: 'name' },
+
+                        {
+                            data: 'createdAt',
+                            render: data => data
+                                ? new Date(data).toLocaleString('pt-BR')
+                                : ''
+                        },
+
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+
+                                <button class="btn btn-sm btn-info"
+                                        onclick="openFolder(${row.id})">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+
+                                <button class="btn btn-sm btn-warning"
+                                        onclick="editFolder(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+
+                                <button class="btn btn-sm btn-danger"
+                                        onclick="deleteFolder(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+
+                    ]
+
+                });
+
+            } else {
+
+                foldersTable.clear();
+                foldersTable.rows.add(folders);
+                foldersTable.draw();
+
+            }
+
+        }
+
+        function renderDocumentsTable() {
+
+            if(!documentsTable){
+
+                documentsTable = $('#documentsTable').DataTable({
+
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+
+                    data: documents,
+
+                    columns: [
+
+                        { data: 'id' },
+
+                        { data: 'status' },
+
+                        {
+                            data: 'openingDate',
+                            render: data => data
+                                ? new Date(data).toLocaleString('pt-BR')
+                                : ''
+                        },
+
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => renderDocumentActions(row)
+                        }
+
+                    ]
+
+                });
+
+            } else {
+
+                documentsTable.clear();
+                documentsTable.rows.add(documents);
+                documentsTable.draw();
+
+            }
+
+        }
+
+        function renderDocumentActions(row) {
+
+            const isSent = row.status === 'RECEIPT';
+            const disabled = isSent
+                ? 'disabled title="Documento enviado aguardando recebimento"'
+                : '';
+
+            return `
+                <div class="document-action-group">
+                    <button class="btn btn-sm btn-info"
+                            onclick="viewDocument(${row.id})">
+                        <i class="bi bi-eye"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-warning"
+                            onclick="editDocument(${row.id})"
+                            ${disabled}>
+                        <i class="bi bi-pencil"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-outline-danger"
+                            onclick="viewDocumentPdf(${row.id})">
+                        <i class="bi bi-filetype-pdf"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-outline-success"
+                            onclick="downloadDocumentPdf(${row.id})">
+                        <i class="bi bi-download"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-success"
+                            onclick="signDocument(${row.id})"
+                            ${disabled}>
+                        <i class="bi bi-pen"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-primary"
+                            onclick="openShipmentModal(${row.id})"
+                            ${disabled}>
+                        <i class="bi bi-send"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-dark"
+                            onclick="openTransferModal(${row.id})"
+                            ${disabled}>
+                        <i class="bi bi-folder-symlink"></i>
+                    </button>
+
+                    <button class="btn btn-sm btn-danger"
+                            onclick="deleteDocument(${row.id})"
+                            ${disabled}>
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            `;
+
+        }
+
+        async function openCreateModal() {
+
+            editingId = null;
+
+            clearValidation();
+
+            document.getElementById('folderForm').reset();
+            document.getElementById('folderPublic').checked = false;
+            document.getElementById('folderDepartmentAccess').checked = false;
+
+            await loadFolderPermissionUsers();
+
+            document.getElementById('modalTitle').innerText =
+                'Nova Pasta';
+
+            new bootstrap.Modal(
+                document.getElementById('folderModal')
+            ).show();
+        }
+
+        function openCreateDocumentModal() {
+
+            if(!currentFolderId){
+                showWarningAlert('Abra uma pasta para criar um documento', 'warning');
+                return;
+            }
+
+            editingDocumentId = null;
+            editingDocumentLocked = false;
+            document.getElementById('documentModalTitle').innerText =
+                'Novo Documento';
+            document.getElementById('documentBuilderCode').innerText =
+                'Novo documento';
+            document.getElementById('documentBuilderStatus').innerText =
+                'Rascunho';
+            document.getElementById('btnSignEditingDocument').style.display =
+                'none';
+            applyDocumentEditLock(false);
+
+            ensureDocumentEditor();
+            documentEditor.setText('');
+            updateDocumentEditorPreview();
+
+            showDocumentEditorModal();
+        }
+
+        function showDocumentEditorModal() {
+
+            const modalElement = document.getElementById('documentModal');
+            const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+            modalElement.addEventListener('shown.bs.modal', function focusDocumentEditor() {
+                modalElement.removeEventListener('shown.bs.modal', focusDocumentEditor);
+                ensureDocumentEditor();
+                applyDocumentEditLock(editingDocumentLocked);
+                if(!editingDocumentLocked){
+                    documentEditor.focus();
+                }
+                updateDocumentEditorPreview();
+            });
+
+            modal.show();
+
+        }
+
+        function ensureDocumentEditor() {
+
+            if(!documentEditor){
+                documentEditor = new Quill('#documentEditor', {
+                    theme: 'snow',
+                    modules: {
+                        toolbar: [
+                            [{ header: [1, 2, 3, false] }],
+                            ['bold', 'italic', 'underline'],
+                            [{ list: 'ordered' }, { list: 'bullet' }],
+                            [{ align: [] }],
+                            ['link', 'blockquote', 'code-block'],
+                            ['clean']
+                        ]
+                    }
+                });
+
+                documentEditor.on('text-change', updateDocumentEditorPreview);
+            }
+
+            documentEditor.enable(!editingDocumentLocked);
+
+        }
+
+        function applyDocumentEditLock(locked) {
+
+            editingDocumentLocked = locked;
+
+            const saveButton = document.getElementById('btnSaveEditingDocument');
+            const signButton = document.getElementById('btnSignEditingDocument');
+            const lockMessage = document.getElementById('documentEditLockMessage');
+
+            if(documentEditor){
+                documentEditor.enable(!locked);
+            }
+
+            if(saveButton){
+                saveButton.style.display = locked ? 'none' : 'block';
+            }
+
+            if(signButton){
+                signButton.style.display = (!locked && editingDocumentId) ? 'block' : 'none';
+            }
+
+            if(lockMessage){
+                lockMessage.style.display = locked ? 'block' : 'none';
+            }
+
+        }
+
+        async function loadFolderPermissionUsers(selectedUserIds = []) {
+
+            if(users.length === 0){
+
+                const response = await fetch('/api/users');
+                users = await response.json();
+
+            }
+
+            const allowedUsersSelect =
+                document.getElementById('folderAllowedUsers');
+
+            allowedUsersSelect.innerHTML =
+                users.map(user => {
+                    const selected = selectedUserIds.includes(user.id)
+                        ? 'selected'
+                        : '';
+
+                    return `
+                        <option value="${user.id}" ${selected}>
+                            ${escapeHtml(resolveUserName(user))}
+                        </option>
+                    `;
+                }).join('');
+
+        }
+        async function editDocument(id) {
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${id}`);
+
+                if(!response.ok){
+                    showErrorAlert('Erro ao carregar documento');
+                    return;
+                }
+
+                const documentData = await response.json();
+
+                editingDocumentId = id;
+
+                document.getElementById('documentModalTitle').innerText =
+                    'Editar Documento';
+                document.getElementById('documentBuilderCode').innerText =
+                    `Documento #${id}`;
+                document.getElementById('documentBuilderStatus').innerText =
+                    documentData.statusDescription || documentData.status || 'Salvo';
+                const hasSignatures = (documentData.signatures || []).length > 0;
+
+                ensureDocumentEditor();
+                documentEditor.root.innerHTML = documentData.contentHtml || '';
+                applyDocumentEditLock(hasSignatures);
+                updateDocumentEditorPreview();
+
+                showDocumentEditorModal();
+
+            } catch {
+
+                showErrorAlert('Erro ao carregar documento');
+
+            }
+
+        }
+
+        async function viewDocument(id) {
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${id}`);
+
+                if(!response.ok){
+                    showErrorAlert('Erro ao carregar documento');
+                    return;
+                }
+
+                const documentData = await response.json();
+
+                currentViewDocumentId = id;
+                currentPreviewHtml = buildDocumentHtmlWithSignatures(documentData);
+                document.getElementById('documentPreview').innerHTML = currentPreviewHtml;
+
+                new bootstrap.Modal(
+                    document.getElementById('documentViewModal')
+                ).show();
+
+            } catch {
+
+                showErrorAlert('Erro ao carregar documento');
+
+            }
+
+        }
+
+        async function printDocument(id) {
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${id}`);
+
+                if(!response.ok){
+                    showErrorAlert('Erro ao carregar documento para impressao');
+                    return;
+                }
+
+                const documentData = await response.json();
+
+                printHtml(buildDocumentHtmlWithSignatures(documentData));
+
+            } catch {
+
+                showErrorAlert('Erro ao imprimir documento');
+
+            }
+
+        }
+
+        function printCurrentPreview() {
+
+            printHtml(currentPreviewHtml);
+
+        }
+
+        function updateDocumentEditorPreview() {
+
+            const preview = document.getElementById('documentEditorPreview');
+
+            if(!preview || !documentEditor) return;
+
+            const contentHtml = documentEditor.root.innerHTML || '';
+            const text = documentEditor.getText().trim();
+
+            preview.innerHTML = text
+                ? `<div class="document-content">${contentHtml}</div>`
+                : '<p class="text-muted mb-0">O conteúdo do documento aparecerá aqui.</p>';
+
+        }
+
+        async function viewDocumentPdf(id) {
+
+            window.open(`/api/digital-documents/${id}/pdf`, '_blank');
+
+        }
+
+        async function downloadDocumentPdf(id) {
+
+            const link = document.createElement('a');
+            link.href = `/api/digital-documents/${id}/pdf/download`;
+            link.download = `documento-digital-${id}.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+        }
+
+        async function viewCurrentDocumentPdf() {
+
+            if(!currentPreviewHtml){
+                showWarningAlert('Abra um documento para visualizar o PDF', 'warning');
+                return;
+            }
+
+            viewDocumentPdf(currentViewDocumentId);
+
+        }
+
+        async function downloadCurrentDocumentPdf() {
+
+            if(!currentPreviewHtml){
+                showWarningAlert('Abra um documento para baixar o PDF', 'warning');
+                return;
+            }
+
+            downloadDocumentPdf(currentViewDocumentId);
+
+        }
+
+        async function signCurrentDocument() {
+
+            if(!currentViewDocumentId) return;
+
+            await signDocument(currentViewDocumentId, true);
+
+        }
+
+        async function signEditingDocument() {
+
+            if(!editingDocumentId){
+                showWarningAlert('Salve o documento antes de assinar', 'warning');
+                return;
+            }
+
+            const signedDocument = await signDocument(editingDocumentId, false);
+
+            if(signedDocument){
+                document.getElementById('documentBuilderStatus').innerText =
+                    signedDocument.statusDescription || signedDocument.status || 'Salvo';
+                documentEditor.root.innerHTML = signedDocument.contentHtml || documentEditor.root.innerHTML;
+                updateDocumentEditorPreview();
+            }
+
+        }
+
+        async function signDocument(id, refreshPreview = false) {
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${id}/sign`, {
+                    method: 'POST'
+                });
+
+                if(response.ok){
+
+                    const documentData = await response.json();
+
+                    showSuccessAlert('Documento assinado com sucesso');
+                    refreshCurrentFolder();
+
+                    if(refreshPreview){
+                        currentPreviewHtml = buildDocumentHtmlWithSignatures(documentData);
+                        document.getElementById('documentPreview').innerHTML = currentPreviewHtml;
+                    }
+
+                    return documentData;
+
+                } else {
+
+                    showErrorAlert('Este documento ja foi assinado por voce');
+
+                }
+
+            } catch {
+
+                showErrorAlert('Erro ao assinar documento');
+
+            }
+
+            return null;
+
+        }
+
+        function buildDocumentHtmlWithSignatures(documentData) {
+
+            const signatures = documentData.signatures || [];
+            const signaturesHtml = signatures.length
+                ? signatures.map(signature => `
+                    <div class="document-signature-item">
+                        <strong>Assinado eletronicamente</strong><br>
+                        <span>${escapeHtml(signature.signerName || '')}</span><br>
+                        <small>${formatDate(signature.date)}</small>
+                    </div>
+                `).join('')
+                : '<p class="text-muted mb-0">Nenhuma assinatura registrada.</p>';
+
+            return `
+                <div class="document-content">
+                    ${documentData.contentHtml || ''}
+                </div>
+                <div class="document-signatures">
+                    <h6>Assinaturas</h6>
+                    ${signaturesHtml}
+                </div>
+            `;
+
+        }
+
+        function formatDate(value) {
+
+            return value
+                ? new Date(value).toLocaleString('pt-BR')
+                : '';
+
+        }
+
+        function escapeHtml(value) {
+
+            return String(value || '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+
+        }
+
+        function printHtml(contentHtml) {
+
+            const printWindow = window.open('', '_blank');
+
+            if(!printWindow){
+                showWarningAlert('Permita pop-ups para imprimir o documento', 'warning');
+                return;
+            }
+
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html lang="pt-br">
+                    <head>
+                        <meta charset="UTF-8">
+                        <title>Documento Digital</title>
+                        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+                        <style>
+                            body {
+                                padding: 32px;
+                                background: #fff;
+                            }
+
+                            @media print {
+                                body {
+                                    padding: 0;
+                                }
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <main class="container">
+                            ${contentHtml}
+                        </main>
+                    </body>
+                </html>
+            `);
+
+            printWindow.document.close();
+            printWindow.focus();
+
+            setTimeout(() => {
+                printWindow.print();
+            }, 250);
+        }
+
+        async function openShipmentModal(id) {
+
+            shipmentDocumentId = id;
+
+            clearValidation();
+
+            document.getElementById('documentShipmentForm').reset();
+            document.getElementById('shipmentDestinationUser').innerHTML =
+                '<option value="">Selecione um departamento</option>';
+            document.getElementById('shipmentDestinationUser').disabled = true;
+
+            await loadShipmentDepartments();
+
+            new bootstrap.Modal(
+                document.getElementById('documentShipmentModal')
+            ).show();
+
+        }
+
+        async function loadShipmentDepartments() {
+
+            if(departments.length === 0){
+
+                const response = await fetch('/api/departments');
+                departments = await response.json();
+
+            }
+
+            const departmentSelect =
+                document.getElementById('shipmentDestinationDepartment');
+
+            departmentSelect.innerHTML =
+                '<option value="">Selecione</option>' +
+                departments.map(department => `
+                    <option value="${department.id}">
+                        ${escapeHtml(department.name || '')}
+                    </option>
+                `).join('');
+
+        }
+
+        async function loadShipmentUsers() {
+
+            const departmentId =
+                document.getElementById('shipmentDestinationDepartment').value;
+
+            const userSelect =
+                document.getElementById('shipmentDestinationUser');
+
+            userSelect.innerHTML = '<option value="">Carregando...</option>';
+            userSelect.disabled = true;
+
+            if(!departmentId){
+                userSelect.innerHTML = '<option value="">Selecione um departamento</option>';
+                return;
+            }
+
+            try {
+
+                const response = await fetch(`/api/users/department/${departmentId}`);
+                const users = await response.json();
+
+                userSelect.innerHTML =
+                    '<option value="">Todos do departamento</option>' +
+                    users.map(user => `
+                        <option value="${user.id}">
+                            ${escapeHtml(resolveUserName(user))}
+                        </option>
+                    `).join('');
+
+                userSelect.disabled = false;
+
+            } catch {
+
+                userSelect.innerHTML = '<option value="">Erro ao carregar usuarios</option>';
+
+            }
+
+        }
+
+        function resolveUserName(user) {
+
+            if(user.person && user.person.name){
+                return user.person.name;
+            }
+
+            return user.username || '';
+
+        }
+
+        async function sendDocumentShipment() {
+
+            clearValidation();
+
+            const departmentField =
+                document.getElementById('shipmentDestinationDepartment');
+
+            const destinationDepartmentId =
+                departmentField.value;
+
+            if(!destinationDepartmentId){
+                departmentField.classList.add('is-invalid');
+                showWarningAlert('Informe o departamento de destino', 'warning');
+                return;
+            }
+
+            const destinationUserId =
+                document.getElementById('shipmentDestinationUser').value;
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${shipmentDocumentId}/shipments`, {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        message: document.getElementById('shipmentMessage').value.trim(),
+                        destinationDepartmentId: Number(destinationDepartmentId),
+                        destinationUserId: destinationUserId ? Number(destinationUserId) : null
+                    })
+
+                });
+
+                if(response.ok){
+
+                    bootstrap.Modal
+                        .getInstance(
+                            document.getElementById('documentShipmentModal')
+                        )
+                        .hide();
+
+                    shipmentDocumentId = null;
+                    showSuccessAlert('Documento enviado com sucesso');
+
+                } else {
+
+                    showErrorAlert('Erro ao enviar documento');
+
+                }
+
+            } catch {
+
+                showErrorAlert('Erro ao enviar documento');
+
+            }
+
+        }
+
+        async function openTransferModal(id) {
+
+            transferDocumentId = id;
+
+            clearValidation();
+
+            await loadTransferFolders();
+
+            document.getElementById('transferDestinationFolder').value = '';
+
+            new bootstrap.Modal(
+                document.getElementById('documentTransferModal')
+            ).show();
+
+        }
+
+        async function loadTransferFolders() {
+
+            const response = await fetch('/api/digital-document-folders/all');
+            const transferFolders = await response.json();
+
+            const folderSelect =
+                document.getElementById('transferDestinationFolder');
+
+            folderSelect.innerHTML =
+                '<option value="">Selecione</option>' +
+                transferFolders
+                    .filter(folder => folder.id !== currentFolderId)
+                    .map(folder => `
+                        <option value="${folder.id}">
+                            ${escapeHtml(folder.name || '')}
+                        </option>
+                    `).join('');
+
+        }
+
+        async function transferDocument() {
+
+            clearValidation();
+
+            const folderField =
+                document.getElementById('transferDestinationFolder');
+
+            const destinationFolderId =
+                folderField.value;
+
+            if(!destinationFolderId){
+                folderField.classList.add('is-invalid');
+                showWarningAlert('Selecione a pasta de destino', 'warning');
+                return;
+            }
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${transferDocumentId}/transfer`, {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        sourceFolderId: currentFolderId,
+                        destinationFolderId: Number(destinationFolderId)
+                    })
+
+                });
+
+                if(response.ok){
+
+                    bootstrap.Modal
+                        .getInstance(
+                            document.getElementById('documentTransferModal')
+                        )
+                        .hide();
+
+                    transferDocumentId = null;
+                    showSuccessAlert('Documento transferido com sucesso');
+                    refreshCurrentFolder();
+
+                } else {
+
+                    showErrorAlert('Erro ao transferir documento');
+
+                }
+
+            } catch {
+
+                showErrorAlert('Erro ao transferir documento');
+
+            }
+
+        }
+
+
+        async function editFolder(id) {
+
+            clearValidation();
+
+            const folder =
+                folders.find(x => x.id === id);
+
+            if(!folder) return;
+
+            editingId = id;
+
+            document.getElementById('folderName').value =
+                folder.name || '';
+
+            document.getElementById('folderPublic').checked =
+                folder.publicFolder || false;
+
+            document.getElementById('folderDepartmentAccess').checked =
+                folder.departmentAccess || false;
+
+            await loadFolderPermissionUsers(
+                (folder.allowedUsers || []).map(user => user.id)
+            );
+
+            document.getElementById('modalTitle').innerText =
+                'Editar Pasta';
+
+            new bootstrap.Modal(
+                document.getElementById('folderModal')
+            ).show();
+        }
+
+        async function saveFolder() {
+
+            clearValidation();
+
+            const nameField =
+                document.getElementById('folderName');
+
+            const name =
+                nameField.value.trim();
+
+            if(!name){
+
+                nameField.classList.add('is-invalid');
+
+                showWarningAlert(
+                    'Preencha os campos obrigatórios',
+                    'warning'
+                );
+
+                return;
+            }
+
+            const folder = {
+                name: name,
+                publicFolder: document.getElementById('folderPublic').checked,
+                departmentAccess: document.getElementById('folderDepartmentAccess').checked,
+                allowedUsers: Array
+                    .from(document.getElementById('folderAllowedUsers').selectedOptions)
+                    .map(option => ({
+                        id: Number(option.value)
+                    }))
+            };
+
+            if(currentFolderId){
+
+                folder.parentFolder = {
+                    id: currentFolderId
+                };
+
+            }
+
+            try {
+
+                const method =
+                    editingId ? 'PUT' : 'POST';
+
+                const url =
+                    editingId
+                        ? `/api/digital-document-folders/${editingId}`
+                        : '/api/digital-document-folders';
+
+                const response = await fetch(url, {
+
+                    method,
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify(folder)
+
+                });
+
+                if(response.ok){
+
+                    bootstrap.Modal
+                        .getInstance(
+                            document.getElementById('folderModal')
+                        )
+                        .hide();
+
+                    showSuccessAlert('Pasta salva com sucesso');
+
+                    if(currentFolderId){
+                        refreshCurrentFolder();
+                    }else{
+                        loadRootFolders();
+                    }
+
+                } else {
+
+                    const error =
+                        await response.text();
+
+                    showErrorAlert(error);
+
+                }
+
+            } catch {
+
+                showErrorAlert(
+                    'Erro ao salvar pasta'
+                );
+
+            }
+
+        }
+
+        async function saveDocument() {
+
+            if(!currentFolderId){
+                showWarningAlert('Abra uma pasta para criar um documento', 'warning');
+                return;
+            }
+
+            const contentHtml = documentEditor.root.innerHTML;
+            const text = documentEditor.getText().trim();
+
+            if(!text){
+                showWarningAlert('Informe o conteudo do documento', 'warning');
+                return;
+            }
+
+            try {
+
+                const method =
+                    editingDocumentId ? 'PUT' : 'POST';
+
+                const url =
+                    editingDocumentId
+                        ? `/api/digital-documents/${editingDocumentId}`
+                        : '/api/digital-documents';
+
+                const body =
+                    editingDocumentId
+                        ? { contentHtml }
+                        : {
+                            folderId: currentFolderId,
+                            contentHtml
+                        };
+
+                const response = await fetch(url, {
+
+                    method,
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify(body)
+
+                });
+
+                if(response.ok){
+
+                    bootstrap.Modal
+                        .getInstance(
+                            document.getElementById('documentModal')
+                        )
+                        .hide();
+
+                    showSuccessAlert('Documento salvo com sucesso');
+                    editingDocumentId = null;
+                    refreshCurrentFolder();
+
+                } else {
+
+                    const error =
+                        await response.text();
+
+                    showErrorAlert(error || 'Erro ao salvar documento');
+
+                }
+
+            } catch {
+
+                showErrorAlert('Erro ao salvar documento');
+
+            }
+
+        }
+
+        async function deleteDocument(id) {
+
+            if(!currentFolderId){
+                showWarningAlert('Abra a pasta do documento para excluir', 'warning');
+                return;
+            }
+
+            const result = await Swal.fire({
+
+                title: 'Excluir documento?',
+                text: 'Essa ação não poderá ser desfeita.',
+
+                icon: 'warning',
+
+                showCancelButton: true,
+
+                confirmButtonText: 'Excluir',
+
+                cancelButtonText: 'Cancelar'
+
+            });
+
+            if(!result.isConfirmed)
+                return;
+
+            try {
+
+                const response = await fetch(`/api/digital-documents/${id}`, {
+
+                    method: 'DELETE',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        folderId: currentFolderId
+                    })
+
+                });
+
+                if(response.ok){
+
+                    showSuccessAlert('Documento removido com sucesso');
+                    refreshCurrentFolder();
+
+                } else {
+
+                    showErrorAlert('Erro ao excluir documento');
+
+                }
+
+            } catch {
+
+                showErrorAlert('Erro ao excluir documento');
+
+            }
+
+        }
+
+        async function deleteFolder(id) {
+
+            const result = await Swal.fire({
+
+                title: 'Excluir pasta?',
+                text: 'Essa ação não poderá ser desfeita.',
+
+                icon: 'warning',
+
+                showCancelButton: true,
+
+                confirmButtonText: 'Excluir',
+
+                cancelButtonText: 'Cancelar'
+
+            });
+
+            if(!result.isConfirmed)
+                return;
+
+            try {
+
+                const response =
+                    await fetch(
+                        `/api/digital-document-folders/${id}`,
+                        {
+                            method: 'DELETE'
+                        }
+                    );
+
+                if(response.ok){
+
+                    showSuccessAlert(
+                        'Pasta removida com sucesso'
+                    );
+
+                    if(currentFolderId){
+                        refreshCurrentFolder();
+                    }else{
+                        loadRootFolders();
+                    }
+
+                } else {
+
+                    showErrorAlert(
+                        'Erro ao excluir pasta'
+                    );
+
+                }
+
+            } catch {
+
+                showErrorAlert(
+                    'Erro ao excluir pasta'
+                );
+
+            }
+
+        }
+
+        document.addEventListener(
+            'DOMContentLoaded',
+            loadRootFolders
+        );
+
+    </script>
+
+</content>
+
+</html>

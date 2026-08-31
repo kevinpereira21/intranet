@@ -4,12 +4,10 @@ import intranet.com.intranet.domain.entity.TicketItem;
 import intranet.com.intranet.infrastructure.repository.TicketItemsRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping({"/api/ticketitems"})
@@ -23,9 +21,36 @@ public class TicketItemsRestController {
         return ResponseEntity.ok(ticketItemsRepository.findAll());
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<TicketItem> findById(@PathVariable Integer id){
+        Optional<TicketItem> ticketItem = ticketItemsRepository.findById(id);
+
+        return ticketItem
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/bycategory/{categoryId}")
     public ResponseEntity<List<TicketItem>> findByCategory(@PathVariable Integer categoryId){
         return ResponseEntity.ok(ticketItemsRepository.findByCategory_Id(categoryId));
+    }
+
+    @PostMapping
+    public ResponseEntity<TicketItem> create(@RequestBody TicketItem ticketItem){
+        return ResponseEntity.ok(ticketItemsRepository.save(ticketItem));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<TicketItem> update(@PathVariable Integer id,
+                                             @RequestBody TicketItem ticketItem){
+        ticketItem.setId(id);
+        return ResponseEntity.ok(ticketItemsRepository.save(ticketItem));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Integer id){
+        ticketItemsRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
     }
 
 }

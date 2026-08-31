@@ -22,4 +22,9 @@ public class TicketController {
         return VIEW + "/create";
     }
 
+    @GetMapping({"/client","/cliente"})
+    public String clientView(){
+        return VIEW + "/client";
+    }
+
 }

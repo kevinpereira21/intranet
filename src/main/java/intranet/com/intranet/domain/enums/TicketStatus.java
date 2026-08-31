@@ -6,9 +6,10 @@ import lombok.Getter;
 public enum TicketStatus {
 
     GLOBAL_QUEUE("Fila Global"),
-    STARTED("Iniciado"),
+    STARTED("Em andamento"),
     WAITING("Em Espera"),
     ATENDIMENTO_AGENDADO("Atendimento Agendado"),
+    CLIENT("Cliente"),
     CLOSED("Concluído");
 
     private String description;

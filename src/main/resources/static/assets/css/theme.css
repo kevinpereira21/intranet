@@ -163,17 +163,29 @@ html[data-bs-theme='dark'] .sidebar {
 
 .sidebar .nav-link {
     border-radius: 0.85rem;
+    color: #cfd8e3;
     transition: background-color 0.2s ease, transform 0.2s ease;
     margin-bottom: 0.06rem;
 }
 
+.sidebar .nav-link i,
+.sidebar .sidebar-text {
+    color: inherit !important;
+}
+
+.sidebar .sb-section-label {
+    color: #9fb0c3 !important;
+}
+
 .sidebar .nav-link:hover {
     background-color: #1A2D42;
+    color: #ffffff;
     transform: translateX(2px);
 }
 
 .sidebar .nav-link.active {
     background-color: #1D5FC4;
+    color: #ffffff;
     transform: translateX(2px);
 }
 
@@ -278,6 +290,78 @@ html[data-bs-theme='dark'] .offcanvas,
 html[data-bs-theme='dark'] .modal-content {
     border-color: rgba(255, 255, 255, 0.08);
     background-color: #1b1b1b;
+}
+
+html[data-bs-theme='dark'] .modal-body,
+html[data-bs-theme='dark'] .bg-white {
+    background-color: var(--bs-body-bg) !important;
+    color: var(--bs-body-color) !important;
+}
+
+html[data-bs-theme='dark'] .bg-light {
+    background-color: var(--bs-tertiary-bg) !important;
+    color: var(--bs-body-color) !important;
+}
+
+html[data-bs-theme='dark'] .border,
+html[data-bs-theme='dark'] .border-top,
+html[data-bs-theme='dark'] .border-end,
+html[data-bs-theme='dark'] .border-bottom,
+html[data-bs-theme='dark'] .border-start {
+    border-color: var(--bs-border-color) !important;
+}
+
+html[data-bs-theme='dark'] .list-group-item {
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+html[data-bs-theme='dark'] .ql-toolbar.ql-snow {
+    background-color: var(--bs-tertiary-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+html[data-bs-theme='dark'] .ql-container.ql-snow,
+html[data-bs-theme='dark'] .ql-editor {
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+    color: var(--bs-body-color);
+}
+
+html[data-bs-theme='dark'] .ql-editor.ql-blank::before {
+    color: var(--bs-secondary-color);
+}
+
+html[data-bs-theme='dark'] .ql-snow .ql-picker,
+html[data-bs-theme='dark'] .ql-snow .ql-picker-label,
+html[data-bs-theme='dark'] .ql-snow .ql-picker-item,
+html[data-bs-theme='dark'] .ql-snow button {
+    color: var(--bs-body-color);
+}
+
+html[data-bs-theme='dark'] .ql-snow .ql-stroke {
+    stroke: currentColor;
+}
+
+html[data-bs-theme='dark'] .ql-snow .ql-fill {
+    fill: currentColor;
+}
+
+html[data-bs-theme='dark'] .ql-snow .ql-picker-options {
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+html[data-bs-theme='dark'] .ql-snow .ql-picker-label:hover,
+html[data-bs-theme='dark'] .ql-snow .ql-picker-item:hover,
+html[data-bs-theme='dark'] .ql-snow button:hover,
+html[data-bs-theme='dark'] .ql-snow button.ql-active,
+html[data-bs-theme='dark'] .ql-snow .ql-picker-label.ql-active,
+html[data-bs-theme='dark'] .ql-snow .ql-picker-item.ql-selected {
+    color: var(--bs-primary);
 }
 
 .modal-content {
@@ -417,14 +501,6 @@ footer {
 
 #sidebar.collapsed #sidebarHeader {
     justify-content: center !important;
-}
-
-.sidebar-text {
-    color: white;
-}
-
-.items-menu ul li a i {
-    color: white !important;
 }
 
 /* --- ESTILIZAÇÃO DA TOPBAR --- */

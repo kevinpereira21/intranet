@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Questionários', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <style>
+        .checklist-sheet {
+            background: var(--bs-body-bg);
+            border: 2px solid var(--bs-border-color);
+            color: var(--bs-body-color);
+        }
+
+        .checklist-title {
+            background: #f7d447;
+            border-bottom: 2px solid var(--bs-border-color);
+            color: #111;
+            font-weight: 800;
+            letter-spacing: 0;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        .checklist-meta {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border-bottom: 2px solid var(--bs-border-color);
+        }
+
+        .checklist-meta-cell {
+            border-right: 1px solid var(--bs-border-color);
+            padding: 8px 10px;
+            min-height: 60px;
+        }
+
+        .checklist-meta-cell:last-child {
+            border-right: 0;
+        }
+
+        .checklist-label {
+            display: block;
+            font-size: .72rem;
+            font-weight: 700;
+            color: var(--bs-secondary-color);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .checklist-table {
+            margin: 0;
+            border-color: var(--bs-border-color);
+        }
+
+        .checklist-table th {
+            background: #f7d447 !important;
+            color: #111 !important;
+            border: 1px solid #111 !important;
+            text-align: center;
+            vertical-align: middle;
+            font-size: .85rem;
+            text-transform: uppercase;
+        }
+
+        .checklist-table td {
+            border: 1px solid var(--bs-border-color) !important;
+            vertical-align: middle;
+        }
+
+        .checklist-question-number {
+            width: 52px;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .signature-box {
+            border-top: 2px solid var(--bs-border-color);
+            padding: 14px;
+        }
+
+        .signature-pad {
+            width: 100%;
+            height: 180px;
+            display: block;
+            background: #fff;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 6px;
+            touch-action: none;
+        }
+
+        .signature-preview {
+            max-width: 100%;
+            height: 160px;
+            object-fit: contain;
+            background: #fff;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 6px;
+        }
+
+        @media (max-width: 991.98px) {
+            .checklist-meta {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .checklist-meta {
+                grid-template-columns: 1fr;
+            }
+
+            .checklist-meta-cell {
+                border-right: 0;
+                border-bottom: 1px solid var(--bs-border-color);
+            }
+        }
+    </style>
+
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Questionários</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Novo Questionário
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="questionnairesTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Modelo</th>
+                            <th>Departamento</th>
+                            <th>Visita</th>
+                            <th>Criado em</th>
+                            <th>Aproveitamento</th>
+                            <th>Assinaturas</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="questionnaireModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Novo Questionário</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="questionnaireForm">
+                        <div class="checklist-sheet">
+                            <div class="checklist-title py-3">
+                                <div class="fs-4">5S CHECKLIST</div>
+                                <div class="small">Questionário de avaliação</div>
+                            </div>
+
+                            <div class="checklist-meta">
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Modelo *</label>
+                                    <select id="questionnaireModel" class="form-select" onchange="onModelChange()" required>
+                                        <option value="">Selecione...</option>
+                                    </select>
+                                    <div class="invalid-feedback">Campo obrigatório</div>
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Data da visita</label>
+                                    <input id="visitDate" type="datetime-local" class="form-control">
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Departamento</label>
+                                    <select id="department" class="form-select">
+                                        <option value="">Selecione...</option>
+                                    </select>
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Aproveitamento</label>
+                                    <div class="fs-5 fw-bold" id="totalScore">0 / 0 (0%)</div>
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Responsável</label>
+                                    <select id="responsible" class="form-select">
+                                        <option value="">Selecione...</option>
+                                    </select>
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Auditor</label>
+                                    <select id="auditor" class="form-select">
+                                        <option value="">Selecione...</option>
+                                    </select>
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Criado em</label>
+                                    <div id="createdAtText">-</div>
+                                </div>
+                                <div class="checklist-meta-cell">
+                                    <label class="checklist-label">Assinaturas</label>
+                                    <div class="small">Responsável: <span id="responsibleSignedAtText">-</span></div>
+                                    <div class="small">Auditor: <span id="auditorSignedAtText">-</span></div>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table checklist-table">
+                                    <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Pergunta</th>
+                                        <th>Resposta</th>
+                                        <th>Pontos</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody id="questionsContainer">
+                                    <tr>
+                                        <td colspan="4" class="text-muted text-center">Selecione um modelo para carregar as perguntas.</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="signature-box">
+                                <div class="row g-4">
+                                    <div class="col-lg-6">
+                                        <label class="checklist-label">Assinatura do responsável</label>
+                                        <canvas id="responsibleSignaturePad" class="signature-pad"></canvas>
+                                        <div class="d-flex gap-2 mt-2">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearSignature('responsible')">
+                                                <i class="bi bi-eraser"></i> Limpar
+                                            </button>
+                                        </div>
+                                        <label class="checklist-label mt-3">Assinatura salva</label>
+                                        <div id="responsibleSignaturePreviewWrapper" class="text-muted">
+                                            Nenhuma assinatura registrada.
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-6">
+                                        <label class="checklist-label">Assinatura do auditor</label>
+                                        <canvas id="auditorSignaturePad" class="signature-pad"></canvas>
+                                        <div class="d-flex gap-2 mt-2">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearSignature('auditor')">
+                                                <i class="bi bi-eraser"></i> Limpar
+                                            </button>
+                                        </div>
+                                        <label class="checklist-label mt-3">Assinatura salva</label>
+                                        <div id="auditorSignaturePreviewWrapper" class="text-muted">
+                                            Nenhuma assinatura registrada.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button id="saveQuestionnaireButton" class="btn btn-primary" onclick="saveQuestionnaire()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let questionnaires = [];
+        let models = [];
+        let departments = [];
+        let users = [];
+        let selectedModel = null;
+        let editingId = null;
+        let dataTable = null;
+        let questionnaireLocked = false;
+        const signatureTypes = ['responsible', 'auditor'];
+        const signatures = {
+            responsible: { pad: null, isDrawing: false, hasDrawing: false, dataUrl: '', signedAt: '' },
+            auditor: { pad: null, isDrawing: false, hasDrawing: false, dataUrl: '', signedAt: '' }
+        };
+        const el = id => document.getElementById(id);
+
+        function clearValidation(){ document.querySelectorAll('.is-invalid').forEach(x => x.classList.remove('is-invalid')); }
+        function invalid(field, text){ field.classList.add('is-invalid'); const fb = field.parentElement.querySelector('.invalid-feedback'); if(fb) fb.textContent = text; }
+        function escapeHtml(value){ return (value || '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;"); }
+        function formatDate(value){ return value ? new Date(value).toLocaleString('pt-BR') : ''; }
+        function totalPoints(q){ return (q.questionnaireAnswers || []).reduce((sum, item) => sum + (item.answerQuestion?.point || 0), 0); }
+        function maxPointsFromQuestion(question){
+            return (question?.answersQuestion || []).reduce((max, answer) => Math.max(max, answer.point || 0), 0);
+        }
+        function maxPointsFromQuestionnaire(q){
+            const modelQuestions = q.questionnaireModel?.questions || [];
+            if(modelQuestions.length){
+                return modelQuestions.reduce((sum, question) => sum + maxPointsFromQuestion(question), 0);
+            }
+            const answeredQuestions = (q.questionnaireAnswers || []).map(item => item.questions).filter(Boolean);
+            return answeredQuestions.reduce((sum, question) => sum + maxPointsFromQuestion(question), 0);
+        }
+        function scoreSummary(q){
+            const total = totalPoints(q);
+            const maximum = maxPointsFromQuestionnaire(q);
+            const percent = maximum ? Math.round((total / maximum) * 100) : 0;
+            return { total, maximum, percent };
+        }
+        function scoreText(q){
+            const score = scoreSummary(q);
+            return `${score.total} / ${score.maximum} (${score.percent}%)`;
+        }
+        function signatureCount(q){
+            return [
+                q.responsibleSignatureDataUrl || q.signatureDataUrl,
+                q.auditorSignatureDataUrl
+            ].filter(Boolean).length;
+        }
+        function isFullySigned(q){ return signatureCount(q) >= 2; }
+
+        function setQuestionnaireLocked(locked){
+            questionnaireLocked = locked;
+            el('saveQuestionnaireButton').classList.toggle('d-none', locked);
+            document.querySelectorAll('#questionnaireForm input, #questionnaireForm select, #questionnaireForm textarea')
+                .forEach(field => field.disabled = locked);
+            document.querySelectorAll('.signature-box button')
+                .forEach(button => button.classList.toggle('d-none', locked));
+            signatureTypes.forEach(type => {
+                const pad = el(`${type}SignaturePad`);
+                if(pad) pad.style.pointerEvents = locked ? 'none' : 'auto';
+            });
+        }
+
+        async function loadQuestionnaires(){
+            try {
+                const response = await fetch('/api/questionnaires');
+                questionnaires = await response.json();
+                renderTable();
+            } catch { showErrorAlert('Erro ao carregar questionários'); }
+        }
+
+        async function loadOptions(){
+            const [modelsResponse, departmentsResponse, usersResponse] = await Promise.all([
+                fetch('/api/questionnaire-models'),
+                fetch('/api/departments'),
+                fetch('/api/users')
+            ]);
+
+            models = await modelsResponse.json();
+            departments = await departmentsResponse.json();
+            users = await usersResponse.json();
+
+            fillSelect('questionnaireModel', models, item => item.name || `Modelo #${item.id}`);
+            fillSelect('department', departments, item => item.name);
+            fillSelect('responsible', users, item => item.username);
+            fillSelect('auditor', users, item => item.username);
+        }
+
+        function fillSelect(id, data, labelFn){
+            const select = el(id);
+            select.innerHTML = '<option value="">Selecione...</option>';
+            data.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = labelFn(item);
+                select.appendChild(option);
+            });
+        }
+
+        function renderTable(){
+            if(!dataTable){
+                dataTable = $('#questionnairesTable').DataTable({
+                    language: { url: '/assets/vendors/DataTables/pt-BR.json' },
+                    data: questionnaires,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'questionnaireModel', render: model => escapeHtml(model?.name || '') },
+                        { data: 'department', render: department => escapeHtml(department?.name || '') },
+                        { data: 'visitDate', render: formatDate },
+                        { data: 'created', render: formatDate },
+                        { data: null, render: row => scoreText(row) },
+                        { data: null, render: row => {
+                            const count = signatureCount(row);
+                            return count === 2
+                                ? '<span class="badge bg-success">2/2</span>'
+                                : `<span class="badge bg-secondary">${count}/2</span>`;
+                        } },
+                        { data: null, orderable: false, render: (data, type, row) => `
+                            <button class="btn btn-sm btn-info" onclick="viewQuestionnaire(${row.id})"><i class="bi bi-eye"></i></button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteQuestionnaire(${row.id})"><i class="bi bi-trash"></i></button>
+                        ` }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(questionnaires);
+                dataTable.draw();
+            }
+        }
+
+        async function openCreateModal(){
+            clearValidation();
+            selectedModel = null;
+            editingId = null;
+            resetSignatures();
+            el('questionnaireForm').reset();
+            el('questionsContainer').innerHTML = '<tr><td colspan="4" class="text-muted text-center">Selecione um modelo para carregar as perguntas.</td></tr>';
+            el('modalTitle').textContent = 'Novo Questionário';
+            el('createdAtText').textContent = '-';
+            updateSignaturePreview('responsible');
+            updateSignaturePreview('auditor');
+            updateTotalScore();
+            setQuestionnaireLocked(false);
+            await loadOptions();
+            const modal = new bootstrap.Modal(el('questionnaireModal'));
+            modal.show();
+            setTimeout(initializeSignaturePads, 250);
+        }
+
+        function onModelChange(){
+            selectedModel = models.find(model => String(model.id) === el('questionnaireModel').value);
+            renderQuestionFields();
+        }
+
+        function renderQuestionFields(existingAnswers = []){
+            const container = el('questionsContainer');
+            container.innerHTML = '';
+
+            if(!selectedModel || !(selectedModel.questions || []).length){
+                container.innerHTML = '<tr><td colspan="4" class="text-muted text-center">Modelo sem perguntas cadastradas.</td></tr>';
+                updateTotalScore();
+                return;
+            }
+
+            selectedModel.questions.forEach((question, index) => {
+                const current = existingAnswers.find(answer => answer.questions?.id === question.id);
+                const maxPoint = maxPointsFromQuestion(question);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="checklist-question-number">${index + 1}</td>
+                    <td>${escapeHtml(question.question)}</td>
+                    <td>
+                        <select class="form-select questionnaire-answer" data-question-id="${question.id}" data-max-point="${maxPoint}" required onchange="updateTotalScore()">
+                            <option value="">Selecione...</option>
+                            ${(question.answersQuestion || []).map(answer => `
+                                <option value="${answer.id}" data-point="${answer.point ?? 0}" ${current?.answerQuestion?.id === answer.id ? 'selected' : ''}>
+                                    ${escapeHtml(answer.answer)}
+                                </option>
+                            `).join('')}
+                        </select>
+                        <div class="invalid-feedback">Campo obrigatório</div>
+                    </td>
+                    <td class="text-center fw-bold answer-points">0</td>
+                `;
+                container.appendChild(row);
+            });
+
+            updateTotalScore();
+        }
+
+        function updateTotalScore(){
+            let total = 0;
+            let maximum = 0;
+            document.querySelectorAll('.questionnaire-answer').forEach(select => {
+                const option = select.selectedOptions[0];
+                const points = option ? Number(option.dataset.point || 0) : 0;
+                total += points;
+                maximum += Number(select.dataset.maxPoint || 0);
+                const row = select.closest('tr');
+                const pointCell = row?.querySelector('.answer-points');
+                if(pointCell) pointCell.textContent = points;
+            });
+            const percent = maximum ? Math.round((total / maximum) * 100) : 0;
+            el('totalScore').textContent = `${total} / ${maximum} (${percent}%)`;
+        }
+
+        async function viewQuestionnaire(id){
+            const questionnaire = questionnaires.find(item => item.id === id);
+            if(!questionnaire) return;
+
+            clearValidation();
+            editingId = id;
+            resetSignatures();
+            signatures.responsible.dataUrl = questionnaire.responsibleSignatureDataUrl || questionnaire.signatureDataUrl || '';
+            signatures.responsible.signedAt = questionnaire.responsibleSignedAt || questionnaire.signedAt || '';
+            signatures.auditor.dataUrl = questionnaire.auditorSignatureDataUrl || '';
+            signatures.auditor.signedAt = questionnaire.auditorSignedAt || '';
+            await loadOptions();
+            el('modalTitle').textContent = `Questionário #${id}`;
+            el('questionnaireModel').value = questionnaire.questionnaireModel?.id || '';
+            el('department').value = questionnaire.department?.id || '';
+            el('responsible').value = questionnaire.responsible?.id || '';
+            el('auditor').value = questionnaire.auditor?.id || '';
+            el('visitDate').value = questionnaire.visitDate ? questionnaire.visitDate.substring(0, 16) : '';
+            el('createdAtText').textContent = formatDate(questionnaire.created) || '-';
+            el('responsibleSignedAtText').textContent = formatDate(signatures.responsible.signedAt) || '-';
+            el('auditorSignedAtText').textContent = formatDate(signatures.auditor.signedAt) || '-';
+            selectedModel = models.find(model => model.id === questionnaire.questionnaireModel?.id) || questionnaire.questionnaireModel;
+            renderQuestionFields(questionnaire.questionnaireAnswers || []);
+            updateSignaturePreview('responsible');
+            updateSignaturePreview('auditor');
+            setQuestionnaireLocked(isFullySigned(questionnaire));
+            const modal = new bootstrap.Modal(el('questionnaireModal'));
+            modal.show();
+            setTimeout(() => {
+                initializeSignaturePads();
+                setQuestionnaireLocked(isFullySigned(questionnaire));
+            }, 250);
+        }
+
+        function resetSignatures(){
+            signatureTypes.forEach(type => {
+                signatures[type].dataUrl = '';
+                signatures[type].signedAt = '';
+                signatures[type].hasDrawing = false;
+                signatures[type].isDrawing = false;
+            });
+            el('responsibleSignedAtText').textContent = '-';
+            el('auditorSignedAtText').textContent = '-';
+        }
+
+        function initializeSignaturePads(){
+            signatureTypes.forEach(initializeSignaturePad);
+        }
+
+        function initializeSignaturePad(type){
+            const state = signatures[type];
+            const pad = el(`${type}SignaturePad`);
+            if(!pad) return;
+            state.pad = pad;
+
+            const rect = pad.getBoundingClientRect();
+            const ratio = window.devicePixelRatio || 1;
+            pad.width = Math.max(1, Math.floor(rect.width * ratio));
+            pad.height = Math.max(1, Math.floor(rect.height * ratio));
+
+            const ctx = pad.getContext('2d');
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#111';
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, rect.width, rect.height);
+
+            pad.style.pointerEvents = questionnaireLocked ? 'none' : 'auto';
+            if(questionnaireLocked){
+                pad.onpointerdown = null;
+                pad.onpointermove = null;
+                pad.onpointerup = null;
+                pad.onpointerleave = null;
+                pad.onpointercancel = null;
+                return;
+            }
+
+            pad.onpointerdown = event => startSignature(event, type);
+            pad.onpointermove = event => drawSignature(event, type);
+            pad.onpointerup = () => stopSignature(type);
+            pad.onpointerleave = () => stopSignature(type);
+            pad.onpointercancel = () => stopSignature(type);
+        }
+
+        function signaturePoint(event, type){
+            const rect = signatures[type].pad.getBoundingClientRect();
+            return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        }
+
+        function startSignature(event, type){
+            event.preventDefault();
+            const state = signatures[type];
+            state.pad.setPointerCapture(event.pointerId);
+            state.isDrawing = true;
+            state.hasDrawing = true;
+            const ctx = state.pad.getContext('2d');
+            const point = signaturePoint(event, type);
+            ctx.beginPath();
+            ctx.moveTo(point.x, point.y);
+        }
+
+        function drawSignature(event, type){
+            const state = signatures[type];
+            if(!state.isDrawing) return;
+            event.preventDefault();
+            const ctx = state.pad.getContext('2d');
+            const point = signaturePoint(event, type);
+            ctx.lineTo(point.x, point.y);
+            ctx.stroke();
+        }
+
+        function stopSignature(type){
+            signatures[type].isDrawing = false;
+        }
+
+        function clearSignature(type){
+            const state = signatures[type];
+            state.dataUrl = '';
+            state.signedAt = '';
+            state.hasDrawing = false;
+            initializeSignaturePad(type);
+            updateSignaturePreview(type);
+            el(`${type}SignedAtText`).textContent = '-';
+        }
+
+        function updateSignaturePreview(type){
+            const state = signatures[type];
+            const wrapper = el(`${type}SignaturePreviewWrapper`);
+            if(state.dataUrl){
+                wrapper.className = '';
+                wrapper.innerHTML = `<img src="${state.dataUrl}" class="signature-preview" alt="Assinatura salva">`;
+            } else {
+                wrapper.className = 'text-muted';
+                wrapper.textContent = 'Nenhuma assinatura registrada.';
+            }
+        }
+
+        function currentSignature(type){
+            const state = signatures[type];
+            if(state.hasDrawing && state.pad){
+                return state.pad.toDataURL('image/png');
+            }
+            return state.dataUrl || '';
+        }
+
+        function currentSignedAt(type, dataUrl){
+            const state = signatures[type];
+            if(!dataUrl) return null;
+            return state.hasDrawing ? new Date().toISOString() : (state.signedAt || new Date().toISOString());
+        }
+
+        async function saveQuestionnaire(){
+            if(questionnaireLocked){
+                showAlert('Questionário finalizado não pode ser editado', 'warning');
+                return;
+            }
+
+            clearValidation();
+            const modelField = el('questionnaireModel');
+            if(!modelField.value){
+                invalid(modelField, 'Campo obrigatório');
+                showAlert('Selecione um modelo', 'warning');
+                return;
+            }
+
+            const answerFields = Array.from(document.querySelectorAll('.questionnaire-answer'));
+            let hasError = false;
+            const questionnaireAnswers = answerFields.map(field => {
+                if(!field.value){
+                    invalid(field, 'Campo obrigatório');
+                    hasError = true;
+                }
+                return {
+                    questions: { id: Number(field.dataset.questionId) },
+                    answerQuestion: field.value ? { id: Number(field.value) } : null
+                };
+            });
+
+            if(hasError){
+                showAlert('Responda todas as perguntas', 'warning');
+                return;
+            }
+
+            const responsibleSignatureDataUrl = currentSignature('responsible');
+            const auditorSignatureDataUrl = currentSignature('auditor');
+            const responsibleSignedAt = currentSignedAt('responsible', responsibleSignatureDataUrl);
+            const auditorSignedAt = currentSignedAt('auditor', auditorSignatureDataUrl);
+            const payload = {
+                questionnaireModel: { id: Number(modelField.value) },
+                visitDate: el('visitDate').value ? new Date(el('visitDate').value).toISOString() : null,
+                department: el('department').value ? { id: Number(el('department').value) } : null,
+                responsible: el('responsible').value ? { id: Number(el('responsible').value) } : null,
+                auditor: el('auditor').value ? { id: Number(el('auditor').value) } : null,
+                signatureDataUrl: responsibleSignatureDataUrl,
+                signedAt: responsibleSignedAt,
+                responsibleSignatureDataUrl,
+                responsibleSignedAt,
+                auditorSignatureDataUrl,
+                auditorSignedAt,
+                questionnaireAnswers
+            };
+
+            try {
+                const response = await fetch(editingId ? `/api/questionnaires/${editingId}` : '/api/questionnaires', {
+                    method: editingId ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if(response.ok){
+                    bootstrap.Modal.getInstance(el('questionnaireModal')).hide();
+                    showSuccessAlert('Questionário salvo com sucesso');
+                    await loadQuestionnaires();
+                } else showErrorAlert(await response.text() || 'Erro ao salvar questionário');
+            } catch { showErrorAlert('Erro ao salvar questionário'); }
+        }
+
+        async function deleteQuestionnaire(id){
+            const result = await Swal.fire({ title: 'Excluir questionário?', text: 'Essa ação não poderá ser desfeita.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Excluir', cancelButtonText: 'Cancelar', reverseButtons: true });
+            if(!result.isConfirmed) return;
+            try {
+                const response = await fetch(`/api/questionnaires/${id}`, { method: 'DELETE' });
+                if(response.ok){ showSuccessAlert('Questionário removido com sucesso'); await loadQuestionnaires(); }
+                else showErrorAlert(await response.text() || 'Erro ao excluir questionário');
+            } catch { showErrorAlert('Erro ao excluir questionário'); }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadQuestionnaires);
+        window.addEventListener('resize', () => {
+            if(document.getElementById('questionnaireModal')?.classList.contains('show')){
+                initializeSignaturePads();
+            }
+        });
+    </script>
+</content>
+
+</html>

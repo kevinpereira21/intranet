@@ -1,26 +1,68 @@
 <!DOCTYPE html>
-<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Contatos', ${user}, ${person})}"
-    xmlns:th="http://www.thymeleaf.org">
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Relatórios Internos', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
 
 <content>
     <div class="container-fluid p-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1 class="h3 mb-0">Relatórios</h1>
-            <button class="btn btn-primary" onclick="openCreateModal()">
-                <i class="bi bi-folder-plus"></i> Nova Pasta
-            </button>
+            <div>
+                <h1 class="h3 mb-0">Relatórios Internos</h1>
+                <small class="text-muted" id="breadcrumb">Raiz</small>
+            </div>
+
+            <div>
+                <button class="btn btn-secondary me-2" id="btnBack" onclick="goBack()" style="display:none;">
+                    <i class="bi bi-arrow-left"></i> Voltar
+                </button>
+
+                <button class="btn btn-primary" onclick="openCreateReportFolderModal()">
+                    <i class="bi bi-folder-plus"></i> Nova Pasta
+                </button>
+            </div>
         </div>
 
-        <div class="card">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Pastas</h5>
+            </div>
+
             <div class="card-body">
                 <div class="table-responsive">
                     <table class="table table-striped table-hover" id="reportFoldersTable">
                         <thead class="table-dark">
-                            <tr>
-                                <th></th>
-                                <th>Nome</th>
-                                <th>Ações</th>
-                            </tr>
+                        <tr>
+                            <th></th>
+                            <th>Nome</th>
+                            <th>Data Criação</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="filesCard" style="display:none;">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Arquivos da Pasta</h5>
+                <button class="btn btn-success btn-sm" onclick="openCreateFileModal()">
+                    <i class="bi bi-file-earmark-plus-fill"></i> Novo Arquivo
+                </button>
+            </div>
+
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="filesTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th></th>
+                            <th>Nome</th>
+                            <th>Tipo</th>
+                            <th>Tamanho</th>
+                            <th>Usuário</th>
+                            <th>Ações</th>
+                        </tr>
                         </thead>
                         <tbody></tbody>
                     </table>
@@ -29,22 +71,37 @@
         </div>
     </div>
 
-    <!-- Modal -->
     <div class="modal fade" id="reportFolderModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 id="modalTitle">Nova Pasta</h5>
+                    <h5 id="modalTitleReportFolder">Nova Pasta</h5>
                     <button class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
 
                 <div class="modal-body">
                     <form id="reportFolderForm">
-
                         <div class="mb-3">
                             <label class="form-label">Nome *</label>
                             <input type="text" id="name" class="form-control" required>
                             <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="folderPublic">
+                            <label class="form-check-label" for="folderPublic">Pasta pública</label>
+                        </div>
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="folderDepartmentAccess">
+                            <label class="form-check-label" for="folderDepartmentAccess">
+                                Permitir acesso para pessoas do meu setor
+                            </label>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Usuários com acesso</label>
+                            <select class="form-select" id="folderAllowedUsers" multiple size="6"></select>
                         </div>
                     </form>
                 </div>
@@ -57,11 +114,48 @@
         </div>
     </div>
 
-    <!-- Scripts -->
+    <div class="modal fade" id="fileModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitleFile">Novo Arquivo</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="fileForm">
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="fileName" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Arquivo *</label>
+                            <input type="file" id="file" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveFile()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         let reportFolders = [];
+        let files = [];
+        let users = [];
         let editingId = null;
-        let dataTable;
+        let currentFolderId = null;
+        let currentFolderName = null;
+        let folderHistory = [];
+        let dataTableFolder = null;
+        let dataTableFile = null;
 
         const el = id => document.getElementById(id);
 
@@ -72,29 +166,131 @@
         function validateField(field, message) {
             field.classList.add('is-invalid');
             const feedback = field.parentElement.querySelector('.invalid-feedback');
-            if (feedback) {
-                feedback.textContent = message;
-            }
+            if (feedback) feedback.textContent = message;
         }
 
-        const getValue = id => el(id).value.trim();
+        function formatFileSize(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            return (bytes / Math.pow(1024, i)).toFixed(2).replace('.00', '') + ' ' + sizes[i];
+        }
 
-        async function loadReportFolders() {
+        function formatDate(value) {
+            return value ? new Date(value).toLocaleString('pt-BR') : '';
+        }
+
+        function escapeHtml(value) {
+            return (value || '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        function resolveUserName(user) {
+            if (user && user.person && user.person.name) return user.person.name;
+            return user ? (user.username || '') : '';
+        }
+
+        async function loadRootFolders() {
             try {
                 const response = await fetch('/api/reportfolders/root');
                 reportFolders = await response.json();
-                renderTable();
+                files = [];
+                currentFolderId = null;
+                currentFolderName = null;
+                folderHistory = [];
+                updateBreadcrumb();
+                renderTableReportFolders();
+                renderTableFiles();
+                el('btnBack').style.display = 'none';
+                el('filesCard').style.display = 'none';
             } catch {
                 showErrorAlert('Erro ao carregar pastas');
             }
         }
 
-        function renderTable() {
-            if (!dataTable) {
-                dataTable = $('#reportFoldersTable').DataTable({
-                    language: {
-                        url: '/assets/vendors/DataTables/pt-BR.json'
-                    },
+        async function openFolder(id) {
+            const folder = reportFolders.find(item => item.id === id);
+
+            try {
+                currentFolderId = id;
+                currentFolderName = folder ? folder.name : '';
+                folderHistory.push({ id, name: currentFolderName });
+
+                const response = await fetch(`/api/reportfolders/byparentfolder/${id}`);
+                reportFolders = await response.json();
+
+                await loadFiles();
+
+                updateBreadcrumb();
+                renderTableReportFolders();
+
+                el('btnBack').style.display = 'inline-block';
+                el('filesCard').style.display = 'block';
+            } catch {
+                showErrorAlert('Erro ao abrir pasta');
+            }
+        }
+
+        async function refreshCurrentFolder() {
+            if (!currentFolderId) {
+                await loadRootFolders();
+                return;
+            }
+
+            const response = await fetch(`/api/reportfolders/byparentfolder/${currentFolderId}`);
+            reportFolders = await response.json();
+            await loadFiles();
+            renderTableReportFolders();
+        }
+
+        async function loadFiles() {
+            try {
+                const response = await fetch(`/api/reportfolders/files/${currentFolderId}`);
+                files = await response.json();
+                renderTableFiles();
+            } catch {
+                files = [];
+                renderTableFiles();
+            }
+        }
+
+        function updateBreadcrumb() {
+            const breadcrumb = el('breadcrumb');
+
+            if (folderHistory.length === 0) {
+                breadcrumb.innerHTML = 'Raiz';
+                return;
+            }
+
+            breadcrumb.innerHTML = 'Raiz / ' + folderHistory.map(folder => escapeHtml(folder.name)).join(' / ');
+        }
+
+        async function goBack() {
+            if (folderHistory.length <= 1) {
+                await loadRootFolders();
+                return;
+            }
+
+            folderHistory.pop();
+            const previousFolder = folderHistory[folderHistory.length - 1];
+            currentFolderId = previousFolder.id;
+            currentFolderName = previousFolder.name;
+
+            const response = await fetch(`/api/reportfolders/byparentfolder/${previousFolder.id}`);
+            reportFolders = await response.json();
+            await loadFiles();
+            renderTableReportFolders();
+            updateBreadcrumb();
+        }
+
+        function renderTableReportFolders() {
+            if (!dataTableFolder) {
+                dataTableFolder = $('#reportFoldersTable').DataTable({
+                    language: { url: '/assets/vendors/DataTables/pt-BR.json' },
                     data: reportFolders,
                     columns: [
                         {
@@ -104,12 +300,16 @@
                         },
                         { data: 'name' },
                         {
+                            data: 'createdAt',
+                            render: data => formatDate(data)
+                        },
+                        {
                             data: null,
                             orderable: false,
                             render: (data, type, row) => `
-                                <a href="/reportfolders/${row.id}" class="btn btn-sm btn-primary" >
+                                <button class="btn btn-sm btn-info" onclick="openFolder(${row.id})">
                                     <i class="bi bi-eye"></i>
-                                </a>
+                                </button>
                                 <button class="btn btn-sm btn-warning" onclick="editReportFolder(${row.id})">
                                     <i class="bi bi-pencil"></i>
                                 </button>
@@ -121,52 +321,114 @@
                     ]
                 });
             } else {
-                dataTable.clear();
-                dataTable.rows.add(reportFolders);
-                dataTable.draw();
+                dataTableFolder.clear();
+                dataTableFolder.rows.add(reportFolders);
+                dataTableFolder.draw();
             }
         }
 
-        function openCreateModal() {
-            editingId = null;
-            document.getElementById('modalTitle').textContent = 'Nova Pasta';
-            document.getElementById('reportFolderForm').reset();
-            clearAllValidation();
-            new bootstrap.Modal(document.getElementById('reportFolderModal')).show();
+        function renderTableFiles() {
+            if (!dataTableFile) {
+                dataTableFile = $('#filesTable').DataTable({
+                    language: { url: '/assets/vendors/DataTables/pt-BR.json' },
+                    data: files,
+                    columns: [
+                        {
+                            data: null,
+                            orderable: false,
+                            render: () => `<div class="text-center"><i class="bi bi-file-earmark-minus-fill fs-5 text-success"></i></div>`
+                        },
+                        { data: 'fileName' },
+                        { data: 'fileType' },
+                        {
+                            data: 'fileSize',
+                            render: data => formatFileSize(data)
+                        },
+                        {
+                            data: 'user',
+                            render: data => data && data.person ? data.person.name : ''
+                        },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <a href="/api/reportfolders/files/view/${row.id}" target="_blank" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <button class="btn btn-sm btn-danger" onclick="deleteFile(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTableFile.clear();
+                dataTableFile.rows.add(files);
+                dataTableFile.draw();
+            }
         }
 
-        function editReportFolder(id) {
+        async function openCreateReportFolderModal() {
+            editingId = null;
+            el('modalTitleReportFolder').textContent = 'Nova Pasta';
+            el('reportFolderForm').reset();
+            el('folderPublic').checked = false;
+            el('folderDepartmentAccess').checked = false;
             clearAllValidation();
-            const c = reportFolders.find(x => x.id === id);
-            if (!c) return;
+            await loadFolderPermissionUsers();
+            new bootstrap.Modal(el('reportFolderModal')).show();
+        }
+
+        async function loadFolderPermissionUsers(selectedUserIds = []) {
+            if (users.length === 0) {
+                const response = await fetch('/api/users');
+                users = await response.json();
+            }
+
+            el('folderAllowedUsers').innerHTML =
+                users.map(user => {
+                    const selected = selectedUserIds.includes(user.id) ? 'selected' : '';
+                    return `<option value="${user.id}" ${selected}>${escapeHtml(resolveUserName(user))}</option>`;
+                }).join('');
+        }
+
+        async function editReportFolder(id) {
+            clearAllValidation();
+            const folder = reportFolders.find(item => item.id === id);
+            if (!folder) return;
 
             editingId = id;
-            document.getElementById('modalTitle').textContent = 'Editar Pasta';
-
-            document.getElementById('name').value = c.name || '';
-            new bootstrap.Modal(document.getElementById('reportFolderModal')).show();
+            el('modalTitleReportFolder').textContent = 'Editar Pasta';
+            el('name').value = folder.name || '';
+            el('folderPublic').checked = folder.publicFolder || false;
+            el('folderDepartmentAccess').checked = folder.departmentAccess || false;
+            await loadFolderPermissionUsers((folder.allowedUsers || []).map(user => user.id));
+            new bootstrap.Modal(el('reportFolderModal')).show();
         }
 
         async function saveReportFolder() {
             clearAllValidation();
-            const nameField = el('name');
 
+            const nameField = el('name');
             const reportFolder = {
-                name: nameField.value.trim()
+                name: nameField.value.trim(),
+                publicFolder: el('folderPublic').checked,
+                departmentAccess: el('folderDepartmentAccess').checked,
+                allowedUsers: Array
+                    .from(el('folderAllowedUsers').selectedOptions)
+                    .map(option => ({ id: Number(option.value) }))
             };
 
-            let hasError = false;
-            if (!reportFolder.name) {
-                validateField(nameField, 'Campo obrigatório');
-                hasError = true;
+            if (currentFolderId) {
+                reportFolder.parentFolder = { id: currentFolderId };
             }
 
-            if (hasError) {
+            if (!reportFolder.name) {
+                validateField(nameField, 'Campo obrigatório');
                 showAlert('Preencha os campos obrigatórios', 'warning');
                 return;
             }
-
-            if (editingId) reportFolder.id = editingId;
 
             try {
                 const method = editingId ? 'PUT' : 'POST';
@@ -179,15 +441,73 @@
                 });
 
                 if (response.ok) {
-                    bootstrap.Modal.getInstance(document.getElementById('reportFolderModal')).hide();
-                    loadReportFolders();
-                    showSuccessAlert('Salvo com sucesso');
+                    bootstrap.Modal.getInstance(el('reportFolderModal')).hide();
+                    await refreshCurrentFolder();
+                    showSuccessAlert('Pasta salva com sucesso');
                 } else {
                     const error = await response.text();
-                    showErrorAlert(`Erro: ${error}`);
+                    showErrorAlert(error || 'Erro ao salvar pasta');
                 }
             } catch {
-                showErrorAlert('Erro ao salvar');
+                showErrorAlert('Erro ao salvar pasta');
+            }
+        }
+
+        function openCreateFileModal() {
+            if (!currentFolderId) {
+                showAlert('Abra uma pasta para adicionar arquivo', 'warning');
+                return;
+            }
+
+            el('modalTitleFile').textContent = 'Novo Arquivo';
+            el('fileForm').reset();
+            clearAllValidation();
+            new bootstrap.Modal(el('fileModal')).show();
+        }
+
+        async function saveFile() {
+            clearAllValidation();
+
+            const fileNameField = el('fileName');
+            const fileField = el('file');
+            let hasError = false;
+
+            if (!fileNameField.value.trim()) {
+                validateField(fileNameField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!fileField.files.length) {
+                validateField(fileField, 'Selecione um arquivo');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('fileName', fileNameField.value.trim());
+            formData.append('file', fileField.files[0]);
+            formData.append('reportFolderId', currentFolderId);
+
+            try {
+                const response = await fetch('/api/reportfolders/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(el('fileModal')).hide();
+                    await loadFiles();
+                    showSuccessAlert('Arquivo salvo com sucesso');
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(error || 'Erro ao salvar arquivo');
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar arquivo');
             }
         }
 
@@ -205,47 +525,51 @@
             if (!result.isConfirmed) return;
 
             try {
-                // loading
-                Swal.fire({
-                    title: 'Excluindo...',
-                    allowOutsideClick: false,
-                    allowEscapeKey: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
-                });
-
-                const response = await fetch(`/api/reportfolders/${id}`, {
-                    method: 'DELETE'
-                });
+                const response = await fetch(`/api/reportfolders/${id}`, { method: 'DELETE' });
 
                 if (response.ok) {
-                    Swal.fire({
-                        title: 'Excluído!',
-                        text: 'A pasta foi removida com sucesso.',
-                        icon: 'success',
-                        timer: 1500,
-                        showConfirmButton: false
-                    });
-
-                    loadReportFolders();
+                    showSuccessAlert('Pasta removida com sucesso');
+                    await refreshCurrentFolder();
                 } else {
-                    throw new Error("Erro ao excluir pasta.");
+                    showErrorAlert('Erro ao excluir pasta');
                 }
-            } catch (error) {
-                Swal.fire({
-                    title: 'Erro',
-                    text: error,
-                    icon: 'error'
-                });
+            } catch {
+                showErrorAlert('Erro ao excluir pasta');
             }
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            loadReportFolders();
-        });
+        async function deleteFile(id) {
+            const result = await Swal.fire({
+                title: 'Deseja excluir este arquivo?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                const response = await fetch(
+                    `/api/reportfolders/removefile/${id}?reportFolderId=${currentFolderId}`,
+                    { method: 'DELETE' }
+                );
+
+                if (response.ok) {
+                    showSuccessAlert('Arquivo removido com sucesso');
+                    await loadFiles();
+                } else {
+                    showErrorAlert('Erro ao excluir arquivo');
+                }
+            } catch {
+                showErrorAlert('Erro ao excluir arquivo');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadRootFolders);
     </script>
-    <script src="/assets/js/masks.js"></script>
 </content>
 
 </html>

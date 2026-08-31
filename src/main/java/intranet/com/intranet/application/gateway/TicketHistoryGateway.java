@@ -26,6 +26,10 @@ public class TicketHistoryGateway {
         return ticketHistoryRepository.findAll();
     }
 
+    public List<TicketHistory> findByTicketId(Long ticketId) {
+        return ticketHistoryRepository.findByTicket_Id(ticketId);
+    }
+
     public void deleteById(Integer id){
         ticketHistoryRepository.deleteById(id);
     }

@@ -26,12 +26,16 @@ public class ReportFolderGateway {
         return reportFolderRepository.findAll();
     }
 
-    public List<ReportFolder> findByIdReportFolder(Long idReportFolder) {
-        return reportFolderRepository.findByParentFolderId(idReportFolder);
+    public List<ReportFolder> findByIdReportFolder(Long idReportFolder, Integer userId, Integer departmentId) {
+        return reportFolderRepository.findByParentFolderId(idReportFolder, userId, departmentId);
     }
 
-    public List<ReportFolder> findByParentFolderIsNull() {
-        return reportFolderRepository.findByParentFolderIsNull();
+    public List<ReportFolder> findByParentFolderIsNull(Integer userId, Integer departmentId) {
+        return reportFolderRepository.findByParentFolderIsNull(userId, departmentId);
+    }
+
+    public List<ReportFolder> findAllAccessible(Integer userId, Integer departmentId) {
+        return reportFolderRepository.findAllAccessible(userId, departmentId);
     }
 
     public void deleteById(Long id){

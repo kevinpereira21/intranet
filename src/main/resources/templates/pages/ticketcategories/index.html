@@ -20,6 +20,7 @@
                                 <th>ID</th>
                                 <th>Nome</th>
                                 <th>Departamento</th>
+                                <th>SLA</th>
                                 <th>Ações</th>
                             </tr>
                         </thead>
@@ -55,6 +56,14 @@
                             </select>
                             <div class="invalid-feedback">Campo obrigatório</div>
                         </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">SLA *</label>
+                            <select id="ticketSLA" class="form-select" required>
+                                <option value="">Selecione...</option>
+                            </select>
+                            <div class="invalid-feedback">Campo obrigatÃ³rio</div>
+                        </div>
                     </form>
                 </div>
 
@@ -70,6 +79,7 @@
     <script>
         let ticketCategories = [];
         let departments = [];
+        let ticketSLAs = [];
         let editingId = null;
         let dataTable;
 
@@ -106,6 +116,23 @@
             }
         }
 
+        async function loadTicketSLAs() {
+            try {
+                const response = await fetch('/api/ticketslas');
+                ticketSLAs = await response.json();
+                const select = el('ticketSLA');
+                select.innerHTML = '<option value="">Selecione...</option>';
+                ticketSLAs.forEach(sla => {
+                    const o = document.createElement('option');
+                    o.value = sla.id;
+                    o.textContent = `${sla.name}${sla.hours ? ' - ' + sla.hours + 'h' : ''}`;
+                    select.appendChild(o);
+                });
+            } catch {
+                showErrorAlert('Erro ao carregar SLAs');
+            }
+        }
+
         async function loadTicketCategories() {
             try {
                 const response = await fetch('/api/ticketcategories');
@@ -127,6 +154,7 @@
                         { data: 'id' },
                         { data: 'name' },
                         { data: 'department', render: d => d ? d.name : '' },
+                        { data: 'ticketSLA', render: sla => sla ? `${sla.name}${sla.hours ? ' - ' + sla.hours + 'h' : ''}` : '' },
                         {
                             data: null,
                             orderable: false,
@@ -153,7 +181,7 @@
             document.getElementById('modalTitle').textContent = 'Nova Categoria';
             document.getElementById('ticketCategoryForm').reset();
             clearAllValidation();
-            loadDepartments();
+            Promise.all([loadDepartments(), loadTicketSLAs()]);
             new bootstrap.Modal(document.getElementById('ticketCategoryModal')).show();
         }
 
@@ -166,8 +194,9 @@
             document.getElementById('modalTitle').textContent = 'Editar Categoria';
 
             document.getElementById('name').value = c.name || '';
-            loadDepartments().then(() => {
+            Promise.all([loadDepartments(), loadTicketSLAs()]).then(() => {
                 if (c.department) document.getElementById('department').value = c.department.id;
+                if (c.ticketSLA) document.getElementById('ticketSLA').value = c.ticketSLA.id;
             });
 
             new bootstrap.Modal(document.getElementById('ticketCategoryModal')).show();
@@ -177,10 +206,12 @@
             clearAllValidation();
             const nameField = el('name');
             const departmentField = el('department');
+            const ticketSLAField = el('ticketSLA');
 
             const ticketCategory = {
                 name: nameField.value.trim(),
-                department: departmentField.value ? { id: parseInt(departmentField.value) } : null
+                department: departmentField.value ? { id: parseInt(departmentField.value) } : null,
+                ticketSLA: ticketSLAField.value ? { id: parseInt(ticketSLAField.value) } : null
             };
 
             let hasError = false;
@@ -191,6 +222,11 @@
 
             if (!ticketCategory.department) {
                 validateField(departmentField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!ticketCategory.ticketSLA) {
+                validateField(ticketSLAField, 'Campo obrigatorio');
                 hasError = true;
             }
 

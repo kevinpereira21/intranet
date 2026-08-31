@@ -30,6 +30,10 @@ public class UserGateway {
         return userRepository.findAll();
     }
 
+    public List<User> findAllByDepartmentId(Integer departmentId) {
+        return userRepository.findAllByDepartmentId(departmentId);
+    }
+
     public void deleteById(Integer id) {
         userRepository.deleteById(id);
     }

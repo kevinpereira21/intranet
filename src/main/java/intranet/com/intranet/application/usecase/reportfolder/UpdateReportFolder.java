@@ -12,6 +12,15 @@ public class UpdateReportFolder {
     private final ReportFolderGateway reportFolderGateway;
 
     public ReportFolder execute(ReportFolder reportFolder){
-        return reportFolderGateway.save(reportFolder);
+        ReportFolder existingFolder = reportFolderGateway.findById(reportFolder.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Pasta nao encontrada"));
+
+        existingFolder.setName(reportFolder.getName());
+        existingFolder.setParentFolder(reportFolder.getParentFolder());
+        existingFolder.setPublicFolder(reportFolder.isPublicFolder());
+        existingFolder.setDepartmentAccess(reportFolder.isDepartmentAccess());
+        existingFolder.setAllowedUsers(reportFolder.getAllowedUsers());
+
+        return reportFolderGateway.save(existingFolder);
     }
 }

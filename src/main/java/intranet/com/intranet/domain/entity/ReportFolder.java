@@ -30,4 +30,27 @@ public class ReportFolder {
 
     private LocalDateTime createdAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    private User user;
+
+    private boolean publicFolder = false;
+
+    private boolean departmentAccess = false;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "report_folder_allowed_user",
+            joinColumns = @JoinColumn(
+                    name = "folder_id",
+                    referencedColumnName = "id",
+                    columnDefinition = "BIGINT"
+            ),
+            inverseJoinColumns = @JoinColumn(
+                    name = "user_id",
+                    referencedColumnName = "id",
+                    columnDefinition = "INT"
+            )
+    )
+    private List<User> allowedUsers = new ArrayList<>();
+
 }

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Modelos de Questionário', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Modelos de Questionário</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Novo Modelo
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="modelsTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nome</th>
+                            <th>Perguntas</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modelModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Novo Modelo</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="modelForm">
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Perguntas *</label>
+                            <select id="questions" class="form-select" multiple size="10" required></select>
+                            <div class="invalid-feedback">Selecione ao menos uma pergunta</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveModel()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let models = [];
+        let questionOptions = [];
+        let editingId = null;
+        let dataTable = null;
+        const el = id => document.getElementById(id);
+
+        function clearValidation(){ document.querySelectorAll('.is-invalid').forEach(x => x.classList.remove('is-invalid')); }
+        function invalid(field, text){ field.classList.add('is-invalid'); const fb = field.parentElement.querySelector('.invalid-feedback'); if(fb) fb.textContent = text; }
+        function escapeHtml(value){ return (value || '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;"); }
+
+        async function loadQuestionOptions(selectedIds = []){
+            const response = await fetch('/api/questions');
+            questionOptions = await response.json();
+            const select = el('questions');
+            select.innerHTML = '';
+            questionOptions.forEach(question => {
+                const option = document.createElement('option');
+                option.value = question.id;
+                option.textContent = question.question;
+                option.selected = selectedIds.includes(question.id);
+                select.appendChild(option);
+            });
+        }
+
+        async function loadModels(){
+            try {
+                const response = await fetch('/api/questionnaire-models');
+                models = await response.json();
+                renderTable();
+            } catch { showErrorAlert('Erro ao carregar modelos'); }
+        }
+
+        function renderTable(){
+            if(!dataTable){
+                dataTable = $('#modelsTable').DataTable({
+                    language: { url: '/assets/vendors/DataTables/pt-BR.json' },
+                    data: models,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name', render: data => escapeHtml(data) },
+                        { data: 'questions', render: list => (list || []).length },
+                        { data: null, orderable: false, render: (data, type, row) => `
+                            <button class="btn btn-sm btn-warning" onclick="editModel(${row.id})"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteModel(${row.id})"><i class="bi bi-trash"></i></button>
+                        ` }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(models);
+                dataTable.draw();
+            }
+        }
+
+        async function openCreateModal(){
+            editingId = null;
+            clearValidation();
+            el('modelForm').reset();
+            el('modalTitle').textContent = 'Novo Modelo';
+            await loadQuestionOptions();
+            new bootstrap.Modal(el('modelModal')).show();
+        }
+
+        async function editModel(id){
+            const item = models.find(x => x.id === id);
+            if(!item) return;
+            editingId = id;
+            clearValidation();
+            el('modalTitle').textContent = 'Editar Modelo';
+            el('name').value = item.name || '';
+            await loadQuestionOptions((item.questions || []).map(q => q.id));
+            new bootstrap.Modal(el('modelModal')).show();
+        }
+
+        async function saveModel(){
+            clearValidation();
+            const nameField = el('name');
+            const selected = Array.from(el('questions').selectedOptions).map(option => ({ id: Number(option.value) }));
+            const payload = { name: nameField.value.trim(), questions: selected };
+            let hasError = false;
+            if(!payload.name){ invalid(nameField, 'Campo obrigatório'); hasError = true; }
+            if(!selected.length){ invalid(el('questions'), 'Selecione ao menos uma pergunta'); hasError = true; }
+            if(hasError){ showAlert('Preencha os campos obrigatórios', 'warning'); return; }
+
+            try {
+                const response = await fetch(editingId ? `/api/questionnaire-models/${editingId}` : '/api/questionnaire-models', {
+                    method: editingId ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if(response.ok){
+                    bootstrap.Modal.getInstance(el('modelModal')).hide();
+                    showSuccessAlert('Modelo salvo com sucesso');
+                    await loadModels();
+                } else showErrorAlert(await response.text() || 'Erro ao salvar modelo');
+            } catch { showErrorAlert('Erro ao salvar modelo'); }
+        }
+
+        async function deleteModel(id){
+            const result = await Swal.fire({ title: 'Excluir modelo?', text: 'Essa ação não poderá ser desfeita.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Excluir', cancelButtonText: 'Cancelar', reverseButtons: true });
+            if(!result.isConfirmed) return;
+            try {
+                const response = await fetch(`/api/questionnaire-models/${id}`, { method: 'DELETE' });
+                if(response.ok){ showSuccessAlert('Modelo removido com sucesso'); await loadModels(); }
+                else showErrorAlert(await response.text() || 'Erro ao excluir modelo');
+            } catch { showErrorAlert('Erro ao excluir modelo'); }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadModels);
+    </script>
+</content>
+
+</html>

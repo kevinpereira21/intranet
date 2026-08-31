@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-br" th:replace="~{layout/dashboard :: layout(~{:: content}, 'Itens de Chamado', ${user}, ${person})}"
+      xmlns:th="http://www.thymeleaf.org">
+
+<content>
+    <div class="container-fluid p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Itens de Chamado</h1>
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="bi bi-plus-circle"></i> Novo Item
+            </button>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="ticketItemsTable">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nome</th>
+                            <th>Descrição</th>
+                            <th>Categoria</th>
+                            <th>Ações</th>
+                        </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="ticketItemModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="modalTitle">Novo Item</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="ticketItemForm">
+                        <div class="mb-3">
+                            <label class="form-label">Nome *</label>
+                            <input type="text" id="name" class="form-control" required>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Descrição</label>
+                            <textarea id="description" class="form-control" rows="3"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Categoria *</label>
+                            <select id="category" class="form-select" required>
+                                <option value="">Selecione...</option>
+                            </select>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveTicketItem()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ticketItems = [];
+        let categories = [];
+        let editingId = null;
+        let dataTable = null;
+
+        const el = id => document.getElementById(id);
+
+        function clearAllValidation() {
+            document.querySelectorAll('.is-invalid').forEach(field => field.classList.remove('is-invalid'));
+        }
+
+        function validateField(field, message) {
+            field.classList.add('is-invalid');
+            const feedback = field.parentElement.querySelector('.invalid-feedback');
+            if (feedback) feedback.textContent = message;
+        }
+
+        function escapeHtml(value) {
+            return (value || '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        async function loadCategories() {
+            try {
+                const response = await fetch('/api/ticketcategories');
+                categories = await response.json();
+
+                const select = el('category');
+                select.innerHTML = '<option value="">Selecione...</option>';
+
+                categories.forEach(category => {
+                    const option = document.createElement('option');
+                    option.value = category.id;
+                    option.textContent = category.name + (category.department ? ' - ' + category.department.name : '');
+                    select.appendChild(option);
+                });
+            } catch {
+                showErrorAlert('Erro ao carregar categorias');
+            }
+        }
+
+        async function loadTicketItems() {
+            try {
+                const response = await fetch('/api/ticketitems');
+                ticketItems = await response.json();
+                renderTable();
+            } catch {
+                showErrorAlert('Erro ao carregar itens');
+            }
+        }
+
+        function renderTable() {
+            if (!dataTable) {
+                dataTable = $('#ticketItemsTable').DataTable({
+                    language: {
+                        url: '/assets/vendors/DataTables/pt-BR.json'
+                    },
+                    data: ticketItems,
+                    columns: [
+                        { data: 'id' },
+                        { data: 'name' },
+                        {
+                            data: 'description',
+                            render: data => escapeHtml(data)
+                        },
+                        {
+                            data: 'category',
+                            render: category => category ? escapeHtml(category.name) : ''
+                        },
+                        {
+                            data: null,
+                            orderable: false,
+                            render: (data, type, row) => `
+                                <button class="btn btn-sm btn-warning" onclick="editTicketItem(${row.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteTicketItem(${row.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            `
+                        }
+                    ]
+                });
+            } else {
+                dataTable.clear();
+                dataTable.rows.add(ticketItems);
+                dataTable.draw();
+            }
+        }
+
+        async function openCreateModal() {
+            editingId = null;
+            clearAllValidation();
+            el('ticketItemForm').reset();
+            el('modalTitle').textContent = 'Novo Item';
+            await loadCategories();
+            new bootstrap.Modal(el('ticketItemModal')).show();
+        }
+
+        async function editTicketItem(id) {
+            clearAllValidation();
+            const item = ticketItems.find(ticketItem => ticketItem.id === id);
+            if (!item) return;
+
+            editingId = id;
+            el('modalTitle').textContent = 'Editar Item';
+            el('name').value = item.name || '';
+            el('description').value = item.description || '';
+
+            await loadCategories();
+
+            if (item.category) {
+                el('category').value = item.category.id;
+            }
+
+            new bootstrap.Modal(el('ticketItemModal')).show();
+        }
+
+        async function saveTicketItem() {
+            clearAllValidation();
+
+            const nameField = el('name');
+            const categoryField = el('category');
+
+            const ticketItem = {
+                name: nameField.value.trim(),
+                description: el('description').value.trim(),
+                category: categoryField.value ? { id: Number(categoryField.value) } : null
+            };
+
+            let hasError = false;
+
+            if (!ticketItem.name) {
+                validateField(nameField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (!ticketItem.category) {
+                validateField(categoryField, 'Campo obrigatório');
+                hasError = true;
+            }
+
+            if (hasError) {
+                showAlert('Preencha os campos obrigatórios', 'warning');
+                return;
+            }
+
+            try {
+                const method = editingId ? 'PUT' : 'POST';
+                const url = editingId ? `/api/ticketitems/${editingId}` : '/api/ticketitems';
+
+                const response = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ticketItem)
+                });
+
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(el('ticketItemModal')).hide();
+                    showSuccessAlert('Item salvo com sucesso');
+                    await loadTicketItems();
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(error || 'Erro ao salvar item');
+                }
+            } catch {
+                showErrorAlert('Erro ao salvar item');
+            }
+        }
+
+        async function deleteTicketItem(id) {
+            const result = await Swal.fire({
+                title: 'Excluir item?',
+                text: 'Essa ação não poderá ser desfeita.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Excluir',
+                cancelButtonText: 'Cancelar',
+                reverseButtons: true
+            });
+
+            if (!result.isConfirmed) return;
+
+            try {
+                const response = await fetch(`/api/ticketitems/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showSuccessAlert('Item removido com sucesso');
+                    await loadTicketItems();
+                } else {
+                    const error = await response.text();
+                    showErrorAlert(error || 'Erro ao excluir item');
+                }
+            } catch {
+                showErrorAlert('Erro ao excluir item');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTicketItems();
+        });
+    </script>
+</content>
+
+</html>

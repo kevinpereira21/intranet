@@ -27,12 +27,12 @@ public class SecurityDataInitializer implements CommandLineRunner {
     public void run(String... args) {
         Role rootRole = createRoleIfMissing("ROOT");
         Role coordinatorRole = createRoleIfMissing("COORDENADOR");
-        Role driverRole = createRoleIfMissing("MOTORISTA");
+        Role driverRole = createRoleIfMissing("INFORMATICA");
         Role contactRole = createRoleIfMissing("CONTATO");
 
         createUserIfMissing("root", "root123", List.of(rootRole));
         createUserIfMissing("coordenador", "coordenador123", List.of(coordinatorRole));
-        createUserIfMissing("motorista", "motorista123", List.of(driverRole));
+        createUserIfMissing("informatica", "informatica123", List.of(driverRole));
         createUserIfMissing("contato", "contato123", List.of(contactRole));
     }
 
@@ -50,7 +50,7 @@ public class SecurityDataInitializer implements CommandLineRunner {
         if (existingUser.isEmpty()) {
             // Create Person first
             Person person = new Person();
-            person.setEmail(username + "@intranet.com");
+            person.setEmail(username + "@melc.com");
             person = personGateway.save(person);
 
             // Create User

@@ -13,9 +13,17 @@
                 <form id="ticketForm">
                     <div class="row">
                         <div class="col-md-6 mb-3">
+                            <label class="form-label" for="department">Departamento *</label>
+                            <select id="department" class="form-select" required onchange="onDepartmentChange()">
+                                <option value="">Selecione...</option>
+                            </select>
+                            <div class="invalid-feedback">Campo obrigatório</div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
                             <label class="form-label" for="category">Categoria *</label>
                             <select id="category" class="form-select" required onchange="onCategoryChange()">
-                                <option value="">Selecione...</option>
+                                <option value="">Selecione um departamento...</option>
                             </select>
                             <div class="invalid-feedback">Campo obrigatório</div>
                         </div>
@@ -47,6 +55,7 @@
 
     <script>
         let categories = [];
+        let departments = [];
         let items = [];
 
         const el = id => document.getElementById(id);
@@ -65,17 +74,70 @@
             try {
                 const res = await fetch('/api/ticketcategories');
                 categories = await res.json();
-                const sel = el('category');
-                sel.innerHTML = '<option value="">Selecione...</option>';
-                categories.forEach(c => {
-                    const o = document.createElement('option');
-                    o.value = c.id;
-                    o.textContent = c.name + (c.department ? ' - ' + c.department.name : '');
-                    sel.appendChild(o);
-                });
+                loadDepartmentsFromCategories();
             } catch (e) {
                 showErrorAlert('Erro ao carregar categorias');
             }
+        }
+
+        function loadDepartmentsFromCategories() {
+            const departmentsById = new Map();
+
+            categories
+                .filter(category => category.department)
+                .forEach(category => {
+                    departmentsById.set(category.department.id, category.department);
+                });
+
+            departments = Array.from(departmentsById.values())
+                .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+            const departmentSelect = el('department');
+            departmentSelect.innerHTML = '<option value="">Selecione...</option>';
+
+            departments.forEach(department => {
+                const option = document.createElement('option');
+                option.value = department.id;
+                option.textContent = department.name;
+                departmentSelect.appendChild(option);
+            });
+
+            resetCategories();
+        }
+
+        function resetCategories() {
+            const categorySelect = el('category');
+            categorySelect.innerHTML = '<option value="">Selecione um departamento...</option>';
+            categorySelect.disabled = true;
+            items = [];
+            updateItemSelects();
+        }
+
+        function onDepartmentChange() {
+            const departmentId = el('department').value;
+            const categorySelect = el('category');
+
+            items = [];
+            updateItemSelects();
+
+            if (!departmentId) {
+                resetCategories();
+                return;
+            }
+
+            const filteredCategories = categories
+                .filter(category => category.department && String(category.department.id) === departmentId)
+                .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+            categorySelect.disabled = false;
+            categorySelect.innerHTML = '<option value="">Selecione...</option>';
+
+            filteredCategories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category.id;
+                option.textContent = category.name;
+                categorySelect.appendChild(option);
+            });
         }
 
         async function loadItemsByCategory(categoryId) {
@@ -172,10 +234,12 @@
 
         async function saveTicket(){
             clearAllValidation();
+            const departmentField = el('department');
             const categoryField = el('category');
             const descriptionField = el('description');
 
             let hasError = false;
+            if (!departmentField.value) { validateField(departmentField, 'Campo obrigatório'); hasError = true; }
             if (!categoryField.value) { validateField(categoryField, 'Campo obrigatório'); hasError = true; }
             if (!descriptionField.value.trim()) { validateField(descriptionField, 'Campo obrigatório'); hasError = true; }
             if (!validateItemRows()) hasError = true;
